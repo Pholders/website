@@ -9,6 +9,7 @@ import '../../../../core/auth/auth_actions.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/notifications/web_push_service.dart';
 import '../../../../core/routing/app_routes.dart';
+import '../../../../shared/widgets/app_feedback.dart';
 import '../../../../shared/widgets/settings_shell.dart';
 import '../../../auth/data/models/doctor.dart';
 import 'settings_frame.dart';
@@ -100,9 +101,7 @@ class _FeesSetupState extends State<_FeesSetup> {
     if (!_awaitingSave || vm.isSaving) return;
     _awaitingSave = false;
     if (vm.errorMessage == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Your consultation fee is saved')),
-      );
+      AppFeedback.success(context, 'Your consultation fee is saved');
     }
   }
 
@@ -266,9 +265,7 @@ class _NotificationSettingsState extends State<_NotificationSettings> {
     _awaitingSave = false;
     if (vm.errorMessage == null) {
       setState(() => _choices = null); // the saved profile is the truth now
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Your notification settings are saved')),
-      );
+      AppFeedback.success(context, 'Your notification settings are saved');
     }
   }
 

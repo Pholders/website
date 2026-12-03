@@ -9,6 +9,7 @@ import 'app/app_reducer.dart';
 import 'app/app_state.dart';
 import 'core/auth/auth_actions.dart';
 import 'core/auth/auth_middleware.dart';
+import 'core/auth/inactivity_watcher.dart';
 import 'core/auth/token_storage.dart';
 import 'core/di/service_locator.dart';
 import 'core/network/api_client.dart';
@@ -32,7 +33,6 @@ import 'features/pharmacy/orders/data/orders_repository.dart';
 import 'features/pharmacy/orders/redux/orders_middleware.dart';
 import 'firebase_options.dart';
 import 'shared/theme/app_theme.dart';
-import 'shared/widgets/splash_gate.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -82,14 +82,13 @@ Future<void> main() async {
       ...createPharmacyOrdersMiddleware(
         repository: sl<OrdersRepository>(),
       ),
-      // Each patient's record, fetched once in the background after sign-in.
-      ...createPatientRecordsMiddleware(
-        repository: sl<PatientRecordRepository>(),
-      ),
     ],
   );
 
-  // 3. A 401 from the API means the JWT is gone or expired — drop the
+  // Expose the store to the legacy HTTP interceptor and realtime clients.
+  sl.registerSingleton<Store<AppState>>(store);
+
+  // 3. Any 401/403 from the API means the JWT is gone or expired — drop the
   //    session so the router sends the user back to sign in.
   sl<ApiClient>().onUnauthorized =
       () => store.dispatch(const SessionExpiredAction());
@@ -136,13 +135,14 @@ class _PholdersAppState extends State<PholdersApp> {
   Widget build(BuildContext context) {
     return StoreProvider<AppState>(
       store: widget.store,
-      child: MaterialApp.router(
-        title: 'PHolders',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.lightTheme,
-        routerConfig: _router,
-        // The splash screen stands in as the loader while a session starts.
-        builder: (context, child) => SplashGate(child: child!),
+      child: InactivityWatcher(
+        store: widget.store,
+        child: MaterialApp.router(
+          title: 'PHolders',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightTheme,
+          routerConfig: _router,
+        ),
       ),
     );
   }

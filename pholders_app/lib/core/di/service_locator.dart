@@ -1,5 +1,12 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
+import 'package:redux/redux.dart';
+
+import '../../app/app_state.dart';
+import '../api/http_client.dart';
+import '../auth/auth_actions.dart';
+import '../realtime/realtime_gateway.dart';
 
 import '../../features/auth/data/doctor_auth_repository.dart';
 import '../../features/auth/data/pharmacy_auth_repository.dart';
@@ -10,7 +17,9 @@ import '../../features/doctor/patients/data/patient_record_repository.dart';
 import '../../features/doctor/prescriptions/data/prescriptions_repository.dart';
 import '../../features/doctor/reviews/data/reviews_repository.dart';
 import '../../features/pharmacy/dispensing_queue/data/dispensing_repository.dart';
+import '../../features/pharmacy/inventory/data/inventory_repository.dart';
 import '../../features/pharmacy/orders/data/orders_repository.dart';
+import '../../features/pharmacy/settings/data/pharmacy_profile.dart';
 import '../auth/token_storage.dart';
 import '../network/api_client.dart';
 import '../notifications/web_push_service.dart';
@@ -23,13 +32,11 @@ final GetIt sl = GetIt.instance;
 
 /// Registers all app dependencies.
 ///
-/// Call this once in [main] before [runApp].
+/// Call this once in [main] before creating the Redux store. The store itself
+/// is registered separately in `main.dart` after it's constructed.
 Future<void> setupServiceLocator() async {
-  // ─── Core ──────────────────────────────────────────────────────────────────
   sl.registerLazySingleton<FlutterSecureStorage>(
     () => const FlutterSecureStorage(
-      // Without this, a secure-storage write on web can be lost when the tab
-      // is restored from the back/forward cache.
       webOptions: WebOptions(dbName: 'pholders', publicKey: 'pholders_app'),
     ),
   );
@@ -39,6 +46,19 @@ Future<void> setupServiceLocator() async {
   sl.registerLazySingleton<ApiClient>(
     () => ApiClient(tokenStorage: sl<TokenStorage>()),
   );
+
+  sl.registerLazySingleton<Dio>(
+    () => HttpClient.create(
+      storage: sl<FlutterSecureStorage>(),
+      onUnauthorized: () {
+        if (sl.isRegistered<Store<AppState>>()) {
+          sl<Store<AppState>>().dispatch(const SessionExpiredAction());
+        }
+      },
+    ),
+  );
+
+  sl.registerLazySingleton<RealtimeGateway>(() => RealtimeGateway());
 
   // ─── Repositories ──────────────────────────────────────────────────────────
   sl.registerLazySingleton<DoctorAuthRepository>(
@@ -61,6 +81,9 @@ Future<void> setupServiceLocator() async {
     () => ReviewsRepository(sl<ApiClient>()),
   );
 
+  // These three were lost in a merge on 2026-11-16 (4badbef), which turned
+  // Billing, Notifications and every patient profile tab into a red error
+  // screen. test/service_locator_test.dart now checks they stay registered.
   sl.registerLazySingleton<DoctorNotificationsRepository>(
     () => DoctorNotificationsRepository(sl<ApiClient>()),
   );
@@ -83,5 +106,13 @@ Future<void> setupServiceLocator() async {
 
   sl.registerLazySingleton<OrdersRepository>(
     () => OrdersRepository(sl<ApiClient>()),
+  );
+
+  sl.registerLazySingleton<InventoryRepository>(
+    () => InventoryRepository(sl<ApiClient>()),
+  );
+
+  sl.registerLazySingleton<PharmacyProfileRepository>(
+    () => PharmacyProfileRepository(sl<ApiClient>()),
   );
 }
