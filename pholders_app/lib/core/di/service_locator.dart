@@ -22,6 +22,7 @@ import '../../features/pharmacy/orders/data/orders_repository.dart';
 import '../../features/pharmacy/settings/data/pharmacy_profile.dart';
 import '../auth/token_storage.dart';
 import '../network/api_client.dart';
+import '../notifications/web_push_service.dart';
 
 /// Global service locator instance.
 ///
@@ -85,6 +86,10 @@ Future<void> setupServiceLocator() async {
   // screen. test/service_locator_test.dart now checks they stay registered.
   sl.registerLazySingleton<DoctorNotificationsRepository>(
     () => DoctorNotificationsRepository(sl<ApiClient>()),
+  );
+
+  sl.registerLazySingleton<WebPushService>(
+    () => WebPushService(sl<ApiClient>()),
   );
 
   sl.registerLazySingleton<BillingRepository>(

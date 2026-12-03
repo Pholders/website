@@ -60,7 +60,8 @@ class ApiClient {
     String path, {
     Map<String, dynamic>? queryParameters,
   }) {
-    return _send(() => _dio.get<dynamic>(path, queryParameters: queryParameters));
+    return _send(
+        () => _dio.get<dynamic>(path, queryParameters: queryParameters));
   }
 
   /// Sends a POST and returns the decoded `data` object.
@@ -82,8 +83,11 @@ class ApiClient {
   }
 
   /// Sends a DELETE and returns the decoded `data` object.
-  Future<Map<String, dynamic>> delete(String path) {
-    return _send(() => _dio.delete<dynamic>(path));
+  Future<Map<String, dynamic>> delete(
+    String path, {
+    Map<String, dynamic>? body,
+  }) {
+    return _send(() => _dio.delete<dynamic>(path, data: body));
   }
 
   /// Sends a PUT and returns the decoded `data` object.
@@ -205,8 +209,7 @@ class ApiClient {
       case DioExceptionType.sendTimeout:
       case DioExceptionType.receiveTimeout:
         return const ApiException(
-          message:
-              'The server took too long to respond. It may be waking up — '
+          message: 'The server took too long to respond. It may be waking up — '
               'please try again in a moment.',
           kind: ApiErrorKind.timeout,
         );

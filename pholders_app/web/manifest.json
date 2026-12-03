@@ -1,11 +1,11 @@
 {
-    "name": "pholders_app",
-    "short_name": "pholders_app",
+    "name": "PHolders",
+    "short_name": "PHolders",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#FFFFFF",
+    "theme_color": "#309CA3",
+    "description": "PHolders connects doctors, pharmacies and patients: prescriptions, appointments and dispensing, securely in one place.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
