@@ -12,10 +12,15 @@ import 'token_storage.dart';
 ///
 /// Reducers stay pure; every network call and every write to secure storage
 /// happens here.
+///
+/// [beforeDoctorSignOut] runs while a doctor's session still works, before
+/// it is cleared: for undoing what was registered under it, such as this
+/// browser's notifications.
 List<Middleware<AppState>> createAuthMiddleware({
   required DoctorAuthRepository doctorAuth,
   required PharmacyAuthRepository pharmacyAuth,
   required TokenStorage tokenStorage,
+  Future<void> Function()? beforeDoctorSignOut,
 }) {
   Future<void> handleAppStarted(Store<AppState> store) async {
     final token = await tokenStorage.readToken();
@@ -338,8 +343,16 @@ List<Middleware<AppState>> createAuthMiddleware({
     final wasDoctor = store.state.authState.isDoctor;
     final wasPharmacy = store.state.authState.role == AppConstants.rolePharmacy;
     // Clear locally first so the UI signs out immediately even if the network
-    // call hangs on a cold-started server.
+    // call hangs on a cold-started server. The sign-out hook goes before it,
+    // as it needs the session; it gives up after a few seconds.
     try {
+      if (wasDoctor && beforeDoctorSignOut != null) {
+        try {
+          await beforeDoctorSignOut();
+        } catch (_) {
+          // Never a reason not to sign out.
+        }
+      }
       await tokenStorage.clear();
       if (wasDoctor) await doctorAuth.logout();
       if (wasPharmacy) await pharmacyAuth.logout();

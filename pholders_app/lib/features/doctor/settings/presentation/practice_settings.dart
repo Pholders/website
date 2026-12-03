@@ -6,6 +6,8 @@ import 'package:redux/redux.dart';
 
 import '../../../../app/app_state.dart';
 import '../../../../core/auth/auth_actions.dart';
+import '../../../../core/di/service_locator.dart';
+import '../../../../core/notifications/web_push_service.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../shared/widgets/settings_shell.dart';
 import '../../../auth/data/models/doctor.dart';
@@ -30,7 +32,8 @@ class PracticeSettings extends StatelessWidget {
 }
 
 class _FeesViewModel {
-  const _FeesViewModel({required this.isSaving, this.doctor, this.errorMessage});
+  const _FeesViewModel(
+      {required this.isSaving, this.doctor, this.errorMessage});
 
   factory _FeesViewModel.fromStore(Store<AppState> store) {
     final auth = store.state.authState;
@@ -138,7 +141,8 @@ class _FeesSetupState extends State<_FeesSetup> {
                       padding: EdgeInsets.only(bottom: 12),
                       child: Text(
                         'Not set yet, so patients cannot book you.',
-                        style: TextStyle(fontSize: 13, color: Color(0xFFCC1111)),
+                        style:
+                            TextStyle(fontSize: 13, color: Color(0xFFCC1111)),
                       ),
                     ),
                   SizedBox(
@@ -146,7 +150,8 @@ class _FeesSetupState extends State<_FeesSetup> {
                     child: TextField(
                       key: const ValueKey('fee'),
                       controller: _fee,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
                       inputFormatters: [
                         FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                       ],
@@ -158,7 +163,8 @@ class _FeesSetupState extends State<_FeesSetup> {
                         fillColor: SettingsShell.panelMint,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(7),
-                          borderSide: const BorderSide(color: Color(0xFFCFECEE)),
+                          borderSide:
+                              const BorderSide(color: Color(0xFFCFECEE)),
                         ),
                       ),
                       onSubmitted: (_) => _save(),
@@ -169,7 +175,8 @@ class _FeesSetupState extends State<_FeesSetup> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Text(error,
-                          style: const TextStyle(fontSize: 12, color: Color(0xFFCC1111))),
+                          style: const TextStyle(
+                              fontSize: 12, color: Color(0xFFCC1111))),
                     ),
                   SettingsButton(
                     vm.isSaving ? 'Saving…' : 'Save Fee',
@@ -194,7 +201,8 @@ class _FeesSetupState extends State<_FeesSetup> {
                     width: 230,
                     height: 32,
                     filled: false,
-                    onTap: () => context.go(AppRoutes.doctorSettingsProfessional),
+                    onTap: () =>
+                        context.go(AppRoutes.doctorSettingsProfessional),
                   ),
                 ],
               ),
@@ -210,12 +218,21 @@ class _FeesSetupState extends State<_FeesSetup> {
 
 /// The kinds of notification a doctor can switch off, with the backend's key.
 const notificationKinds = <(String, String, String)>[
-  ('newBookings', 'New bookings',
-      'A patient has paid for a booking and it waits for you to accept it.'),
-  ('appointmentChanges', 'Moved or cancelled appointments',
-      'A patient moves an appointment to another time, or cancels it.'),
-  ('prescriptionsDispensed', 'Dispensed prescriptions',
-      'A pharmacy dispenses a script you wrote.'),
+  (
+    'newBookings',
+    'New bookings',
+    'A patient has paid for a booking and it waits for you to accept it.'
+  ),
+  (
+    'appointmentChanges',
+    'Moved or cancelled appointments',
+    'A patient moves an appointment to another time, or cancels it.'
+  ),
+  (
+    'prescriptionsDispensed',
+    'Dispensed prescriptions',
+    'A pharmacy dispenses a script you wrote.'
+  ),
   ('reviews', 'Reviews', 'A patient rates you, or changes their rating.'),
 ];
 
@@ -273,11 +290,16 @@ class _NotificationSettingsState extends State<_NotificationSettings> {
                 children: [
                   const Text(
                     'Choose what appears in your Notification Centre and on the '
-                    'bell. Notifications show in the portal only; nothing is '
-                    'emailed or texted.',
+                    'bell. Nothing is emailed or texted.',
                     style: settingsNote,
                   ),
                   const SizedBox(height: 16),
+                  if (sl.isRegistered<WebPushService>()) ...[
+                    _BrowserNotifications(push: sl<WebPushService>()),
+                    const SizedBox(height: 8),
+                    const SettingsDivider(),
+                    const SizedBox(height: 16),
+                  ],
                   for (final (key, label, detail) in notificationKinds)
                     _ChoiceRow(
                       key: ValueKey('pref-$key'),
@@ -286,15 +308,16 @@ class _NotificationSettingsState extends State<_NotificationSettings> {
                       value: _isOn(key, vm.doctor),
                       onChanged: vm.isSaving
                           ? null
-                          : (on) => setState(() =>
-                              _choices = {...?_choices, key: on}),
+                          : (on) => setState(
+                              () => _choices = {...?_choices, key: on}),
                     ),
                   const SizedBox(height: 18),
                   if (error != null)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Text(error,
-                          style: const TextStyle(fontSize: 12, color: Color(0xFFCC1111))),
+                          style: const TextStyle(
+                              fontSize: 12, color: Color(0xFFCC1111))),
                     ),
                   Row(
                     children: [
@@ -323,6 +346,82 @@ class _NotificationSettingsState extends State<_NotificationSettings> {
           ],
         );
       },
+    );
+  }
+}
+
+/// Notifications outside the portal: this browser shows each one as a
+/// system notification, even with PHolders closed, while it is running and
+/// online. Per browser, so it is switched on where the doctor works.
+class _BrowserNotifications extends StatefulWidget {
+  const _BrowserNotifications({required this.push});
+
+  final WebPushService push;
+
+  @override
+  State<_BrowserNotifications> createState() => _BrowserNotificationsState();
+}
+
+class _BrowserNotificationsState extends State<_BrowserNotifications> {
+  WebPushStatus? _status;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.push.status().then((s) {
+      if (mounted) setState(() => _status = s);
+    });
+  }
+
+  Future<void> _toggle(bool on) async {
+    setState(() => _busy = true);
+    WebPushStatus status;
+    if (on) {
+      status = await widget.push.enable();
+    } else {
+      await widget.push.disable();
+      status = await widget.push.status();
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _status = status;
+    });
+    if (on && status == WebPushStatus.off) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Browser notifications could not be switched on. '
+            'Try again in a moment.'),
+      ));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final status = _status;
+    final detail = switch (status) {
+      null => 'Checking this browser…',
+      WebPushStatus.notConfigured =>
+        'Browser notifications are not set up for PHolders yet.',
+      WebPushStatus.unsupported =>
+        'This browser cannot show notifications, or something on it (such '
+            'as an ad blocker) is stopping them.',
+      WebPushStatus.blocked =>
+        'Notifications are blocked for this site. Allow them in the '
+            "browser's site settings (the icon left of the address), then "
+            'come back to this page.',
+      WebPushStatus.off ||
+      WebPushStatus.on =>
+        'Get each notification on this computer as it happens, even with '
+            'PHolders closed, while the browser is open and online.',
+    };
+    final usable = status == WebPushStatus.off || status == WebPushStatus.on;
+    return _ChoiceRow(
+      key: const ValueKey('browser-notifications'),
+      label: 'Notifications in this browser',
+      detail: detail,
+      value: status == WebPushStatus.on,
+      onChanged: usable && !_busy ? _toggle : null,
     );
   }
 }

@@ -1,3 +1,5 @@
+import 'package:firebase_analytics/firebase_analytics.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_redux/flutter_redux.dart';
 import 'package:flutter_web_plugins/flutter_web_plugins.dart';
@@ -10,11 +12,14 @@ import 'core/auth/auth_middleware.dart';
 import 'core/auth/token_storage.dart';
 import 'core/di/service_locator.dart';
 import 'core/network/api_client.dart';
+import 'core/notifications/web_push_middleware.dart';
+import 'core/notifications/web_push_service.dart';
 import 'core/routing/app_router.dart';
 import 'features/auth/data/doctor_auth_repository.dart';
 import 'features/auth/data/pharmacy_auth_repository.dart';
 import 'features/doctor/appointments/data/appointments_repository.dart';
 import 'features/doctor/appointments/redux/appointments_middleware.dart';
+import 'features/doctor/notifications/data/doctor_notifications_repository.dart';
 import 'features/doctor/patients/data/patient_record_repository.dart';
 import 'features/doctor/patients/redux/patient_records_middleware.dart';
 import 'features/doctor/prescriptions/data/prescriptions_repository.dart';
@@ -25,6 +30,7 @@ import 'features/pharmacy/dispensing_queue/data/dispensing_repository.dart';
 import 'features/pharmacy/dispensing_queue/redux/dispensing_middleware.dart';
 import 'features/pharmacy/orders/data/orders_repository.dart';
 import 'features/pharmacy/orders/redux/orders_middleware.dart';
+import 'firebase_options.dart';
 import 'shared/theme/app_theme.dart';
 import 'shared/widgets/splash_gate.dart';
 
@@ -33,6 +39,16 @@ Future<void> main() async {
 
   // Use path-based URLs (e.g. /doctor/appointments instead of /#/doctor/appointments)
   usePathUrlStrategy();
+
+  // Firebase, for Analytics. Page views are recorded by Analytics' enhanced
+  // measurement as the URL changes. A failure here (an ad blocker, say) is
+  // logged and the app starts without it.
+  try {
+    await Firebase.initializeApp(options: DefaultFirebaseOptions.web);
+    await FirebaseAnalytics.instance.logAppOpen();
+  } catch (e) {
+    debugPrint('Firebase did not start: $e');
+  }
 
   // 1. Set up dependency injection
   await setupServiceLocator();
@@ -47,7 +63,10 @@ Future<void> main() async {
         doctorAuth: sl<DoctorAuthRepository>(),
         pharmacyAuth: sl<PharmacyAuthRepository>(),
         tokenStorage: sl<TokenStorage>(),
+        beforeDoctorSignOut: sl<WebPushService>().signOut,
       ),
+      // This browser's notifications follow the doctor's session.
+      ...createWebPushMiddleware(sl<WebPushService>()),
       ...createAppointmentsMiddleware(
         repository: sl<AppointmentsRepository>(),
       ),
@@ -75,7 +94,17 @@ Future<void> main() async {
   sl<ApiClient>().onUnauthorized =
       () => store.dispatch(const SessionExpiredAction());
 
-  // 4. Restore a previously stored session before the first frame is shown.
+  // 4. Browser notifications: a push that arrives while a tab is open brings
+  //    the bell up to date.
+  final push = sl<WebPushService>();
+  push.received.listen((_) {
+    if (store.state.authState.isDoctor) {
+      sl<DoctorNotificationsRepository>().fetch(limit: 1).ignore();
+    }
+  });
+  await push.start();
+
+  // 5. Restore a previously stored session before the first frame is shown.
   store.dispatch(const AppStartedAction());
 
   runApp(PholdersApp(store: store));
@@ -95,6 +124,13 @@ class PholdersApp extends StatefulWidget {
 
 class _PholdersAppState extends State<PholdersApp> {
   late final _router = createRouter(widget.store);
+
+  @override
+  void initState() {
+    super.initState();
+    // Clicking a notification shown from an open tab opens its page here.
+    sl<WebPushService>().openPath = _router.go;
+  }
 
   @override
   Widget build(BuildContext context) {
