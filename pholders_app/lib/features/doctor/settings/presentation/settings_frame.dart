@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/routing/app_routes.dart';
+import '../../../../shared/theme/app_theme.dart';
 import '../../../../shared/widgets/settings_shell.dart';
 import '../../../../shared/widgets/settings_sidebar.dart';
 
@@ -75,7 +76,9 @@ Widget doctorSettingsCard(
     title: title,
     framed: false,
     showEdit: false,
-    padding: const EdgeInsets.fromLTRB(26, 22, 28, 26),
+    padding: MediaQuery.sizeOf(context).width < AppTheme.mobileBreakpoint
+        ? const EdgeInsets.fromLTRB(14, 14, 14, 18)
+        : const EdgeInsets.fromLTRB(26, 22, 28, 26),
     onBack: () => context.go(AppRoutes.doctorSettings),
     children: children,
   );
@@ -102,22 +105,52 @@ class DoctorSettingsLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A phone has no room for the menu beside the page: the menu took 230px
+    // and left the page about 26px. There the settings home is the menu, and
+    // each page is shown on its own with its back arrow to the menu.
+    final compact =
+        MediaQuery.sizeOf(context).width < AppTheme.mobileBreakpoint;
+    final menu = SettingsSidebar(
+      embedded: true,
+      selectedItemId: selectedItemId,
+      onMenuItemSelected: (id) => navigateDoctorSettings(context, id),
+    );
+    final Widget body;
+    if (!compact) {
+      body = Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(width: 230, child: menu),
+          const VerticalDivider(
+              width: 1, thickness: 1, color: Color(0xFFDDEBEC)),
+          Expanded(child: child),
+        ],
+      );
+    } else {
+      body = selectedItemId.isEmpty ? menu : child;
+    }
+
     return Scaffold(
       backgroundColor: Colors.white,
       body: Padding(
-        padding: const EdgeInsets.fromLTRB(31, 0, 38, 26),
+        padding: compact
+            ? const EdgeInsets.fromLTRB(12, 0, 12, 12)
+            : const EdgeInsets.fromLTRB(31, 0, 38, 26),
         child: Container(
-          padding: const EdgeInsets.fromLTRB(28, 24, 28, 28),
+          padding: compact
+              ? const EdgeInsets.fromLTRB(12, 16, 12, 12)
+              : const EdgeInsets.fromLTRB(28, 24, 28, 28),
           decoration: BoxDecoration(
             color: _panelBg,
-            borderRadius: BorderRadius.circular(32),
+            borderRadius: BorderRadius.circular(compact ? 20 : 32),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Settings',
-                  style: TextStyle(fontSize: 30, color: Colors.black)),
-              const SizedBox(height: 20),
+              Text('Settings',
+                  style: TextStyle(
+                      fontSize: compact ? 24 : 30, color: Colors.black)),
+              SizedBox(height: compact ? 12 : 20),
               Expanded(
                 // The aqua shows down the left and along the bottom.
                 child: Container(
@@ -128,26 +161,7 @@ class DoctorSettingsLayout extends StatelessWidget {
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(28),
-                    child: ColoredBox(
-                      color: Colors.white,
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          SizedBox(
-                            width: 230,
-                            child: SettingsSidebar(
-                              embedded: true,
-                              selectedItemId: selectedItemId,
-                              onMenuItemSelected: (id) =>
-                                  navigateDoctorSettings(context, id),
-                            ),
-                          ),
-                          const VerticalDivider(
-                              width: 1, thickness: 1, color: Color(0xFFDDEBEC)),
-                          Expanded(child: child),
-                        ],
-                      ),
-                    ),
+                    child: ColoredBox(color: Colors.white, child: body),
                   ),
                 ),
               ),

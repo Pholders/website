@@ -322,16 +322,21 @@ class _LoginForm extends StatelessWidget {
 
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 20),
+                        // Both sides may shrink, so a narrow first frame
+                        // (as a phone's page loads) cannot overflow.
                         child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             // The words toggle the box too: a 14px box alone
                             // is a hard target to hit.
-                            MouseRegion(
+                            Flexible(
+                              child: MouseRegion(
                               cursor: SystemMouseCursors.click,
                               child: GestureDetector(
                                 behavior: HitTestBehavior.opaque,
                                 onTap: () => onRememberMeChanged(!rememberMe),
                                 child: Row(
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
                                     SizedBox(
                                       width: 14,
@@ -350,29 +355,37 @@ class _LoginForm extends StatelessWidget {
                                       ),
                                     ),
                                     const SizedBox(width: 6),
-                                    const Text(
-                                      'Remember me',
-                                      style: TextStyle(
-                                          fontSize: 11, color: Colors.black87),
+                                    const Flexible(
+                                      child: Text(
+                                        'Remember me',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            color: Colors.black87),
+                                      ),
                                     ),
                                   ],
                                 ),
                               ),
-                            ),
-                            const Spacer(),
-                            MouseRegion(
+                            )),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: MouseRegion(
                               cursor: SystemMouseCursors.click,
                               child: GestureDetector(
                                 onTap: onForgotPassword,
                                 child: const Text(
                                   'Forgot password',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     fontSize: 11,
                                     color: _linkBlue,
                                   ),
                                 ),
                               ),
-                            ),
+                            )),
                           ],
                         ),
                       ),

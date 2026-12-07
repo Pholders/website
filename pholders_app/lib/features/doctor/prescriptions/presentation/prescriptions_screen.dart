@@ -6,6 +6,7 @@ import 'package:redux/redux.dart';
 
 import 'package:pholders_app/app/app_state.dart';
 import 'package:pholders_app/shared/widgets/app_feedback.dart';
+import 'package:pholders_app/shared/utils/responsive_helper.dart';
 import 'package:pholders_app/features/doctor/patients/presentation/patients_screen.dart'
     show Patient;
 import 'package:pholders_app/features/doctor/prescriptions/data/models/prescription.dart'
@@ -445,7 +446,10 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
       // Given a height, the card fills it and only the rows scroll, under
       // the header, filters and column labels. Too short a space, or none
       // given, and the whole card scrolls instead.
-      final fill = c.hasBoundedHeight && c.maxHeight >= 420;
+      // A phone always scrolls the whole card: the header alone fills most
+      // of its screen.
+      final compact = ResponsiveHelper.isMobile(context);
+      final fill = !compact && c.hasBoundedHeight && c.maxHeight >= 420;
       final rows = _filtered;
 
       final standalone = widget.patient == null;
@@ -456,12 +460,13 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
       final header = standalone
           ? Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Prescriptions',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 30, color: Colors.black),
+                    style: TextStyle(
+                        fontSize: compact ? 24 : 30, color: Colors.black),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -481,11 +486,14 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                       color: RxColors.textPrimary, size: 20),
                 ),
                 const SizedBox(width: 14),
-                const Text(
-                  'Prescriptions',
-                  style: TextStyle(fontSize: 20, color: RxColors.textPrimary),
+                const Expanded(
+                  child: Text(
+                    'Prescriptions',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 20, color: RxColors.textPrimary),
+                  ),
                 ),
-                const Spacer(),
                 _NewPrescriptionButton(onTap: _newPrescription),
               ],
             );
@@ -497,7 +505,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
             child: Text(
               'Create, review, and manage patient prescriptions',
               style: TextStyle(
-                  fontSize: standalone ? 18 : 16,
+                  fontSize: standalone && !compact ? 18 : 15,
                   color: const Color(0xFF7C8B8D)),
             ),
           ),
@@ -513,12 +521,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
       );
 
       // ── Filter tabs and search ──────────────────────────────────────────
-      final filters = Row(
-        children: [
-          // On a narrow window the chips scroll sideways rather than
-          // pushing the search box off the edge.
-          Expanded(
-            child: SingleChildScrollView(
+      final chips = SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
@@ -530,11 +533,9 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                     ),
                 ],
               ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          SizedBox(
-            width: 280,
+            );
+      final search = SizedBox(
+            width: compact ? double.infinity : 280,
             height: 36,
             child: ValueListenableBuilder<TextEditingValue>(
               valueListenable: _searchController,
@@ -569,9 +570,21 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                 ),
               ),
             ),
-          ),
-        ],
-      );
+          );
+      // On a narrow window the chips scroll sideways rather than pushing the
+      // search box off the edge; on a phone the search goes under them.
+      final filters = compact
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [chips, const SizedBox(height: 10), search],
+            )
+          : Row(
+              children: [
+                Expanded(child: chips),
+                const SizedBox(width: 12),
+                search,
+              ],
+            );
 
       // ── Table header ────────────────────────────────────────────────────
       // Standalone, the labels sit on the panel above the card, so they are
@@ -639,10 +652,10 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
               : Align(alignment: Alignment.topCenter, child: rowsArea),
         );
         final panel = Container(
-          padding: const EdgeInsets.fromLTRB(33, 30, 33, 22),
+          padding: ResponsiveHelper.panelPadding(context),
           decoration: BoxDecoration(
             color: const Color(0xFFE3F5F6),
-            borderRadius: BorderRadius.circular(32),
+            borderRadius: BorderRadius.circular(compact ? 20 : 32),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -654,13 +667,23 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
               const SizedBox(height: 18),
               filters,
               const SizedBox(height: 20),
-              tableHeader,
-              const SizedBox(height: 14),
-              if (fill) Expanded(child: rowsCard) else rowsCard,
+              if (fill) ...[
+                tableHeader,
+                const SizedBox(height: 14),
+                Expanded(child: rowsCard),
+              ] else
+                ResponsiveHelper.tableOnPhone(
+                  context,
+                  Column(children: [
+                    tableHeader,
+                    const SizedBox(height: 14),
+                    rowsCard,
+                  ]),
+                ),
             ],
           ),
         );
-        const outer = EdgeInsets.fromLTRB(31, 0, 38, 26);
+        final outer = ResponsiveHelper.pageMargin(context);
         return Material(
           color: Colors.white,
           child: fill
@@ -680,11 +703,14 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
             const SizedBox(height: 22),
             filters,
             const SizedBox(height: 22),
-            tableHeader,
-            if (fill && rows.isNotEmpty)
-              Expanded(child: rowsArea)
-            else
-              rowsArea,
+            if (fill && rows.isNotEmpty) ...[
+              tableHeader,
+              Expanded(child: rowsArea),
+            ] else
+              ResponsiveHelper.tableOnPhone(
+                context,
+                Column(children: [tableHeader, rowsArea]),
+              ),
           ],
         ),
       );

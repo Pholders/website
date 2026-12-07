@@ -124,14 +124,13 @@ class _PharmacyReportsPageState extends State<PharmacyReportsPage> {
   Widget _buildReportsPage() {
     final context = this.context;
     final isMobile = MediaQuery.of(context).size.width < AppTheme.mobileBreakpoint;
-    final isTablet = MediaQuery.of(context).size.width < AppTheme.desktopBreakpoint;
 
     return _buildFixedHeaderPage(
       header: _buildReportsHeader(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildKPICards(isMobile, isTablet),
+          _buildKPICards(isMobile),
           const SizedBox(height: AppTheme.spacingLg),
           if (!isMobile)
             Row(
@@ -300,7 +299,7 @@ class _PharmacyReportsPageState extends State<PharmacyReportsPage> {
     );
   }
 
-  Widget _buildKPICards(bool isMobile, bool isTablet) {
+  Widget _buildKPICards(bool isMobile) {
     final kpis = [
       (
         'Total Revenue',
@@ -336,15 +335,41 @@ class _PharmacyReportsPageState extends State<PharmacyReportsPage> {
       ),
     ];
 
-    final crossAxisCount = isMobile ? 1 : (isTablet ? 2 : 4);
+    // One per row on a phone, each as tall as it needs: a fixed shape left
+    // the cards too short for their text.
+    if (isMobile) {
+      return Column(
+        children: [
+          for (final kpi in kpis) ...[
+            if (kpi != kpis.first) const SizedBox(height: AppTheme.spacingMd),
+            // The card ends in a Spacer, written for a grid cell's fixed
+            // height: sized to its content, the Spacer takes nothing.
+            IntrinsicHeight(
+              child: _buildModernKPICard(
+                title: kpi.$1,
+                value: kpi.$2,
+                subtitle: kpi.$3,
+                color: kpi.$4,
+                icon: kpi.$5,
+                change: kpi.$6,
+              ),
+            ),
+          ],
+        ],
+      );
+    }
 
+    // Four across only where the grid itself has room: the window width
+    // counts the sidebar too, and at 1024 four cards were 83px too short.
+    return LayoutBuilder(builder: (context, constraints) {
+    final crossAxisCount = constraints.maxWidth >= 1000 ? 4 : 2;
     return GridView.count(
       crossAxisCount: crossAxisCount,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       mainAxisSpacing: AppTheme.spacingMd,
       crossAxisSpacing: AppTheme.spacingMd,
-      childAspectRatio: isMobile ? 1.65 : (isTablet ? 1.32 : 1.12),
+      childAspectRatio: crossAxisCount == 4 ? 1.12 : 1.32,
       children: kpis.map((kpi) {
         return _buildModernKPICard(
           title: kpi.$1,
@@ -356,6 +381,7 @@ class _PharmacyReportsPageState extends State<PharmacyReportsPage> {
         );
       }).toList(),
     );
+    });
   }
 
   Widget _buildModernKPICard({
@@ -707,11 +733,9 @@ class _PharmacyReportsPageState extends State<PharmacyReportsPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
+          // On a phone the title sits over the button and the count.
+          _titleWithActions(
+            title: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
@@ -731,8 +755,7 @@ class _PharmacyReportsPageState extends State<PharmacyReportsPage> {
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(width: AppTheme.spacingMd),
+            actions: [
               TextButton.icon(
                 onPressed: () {
                   setState(() {
@@ -751,7 +774,6 @@ class _PharmacyReportsPageState extends State<PharmacyReportsPage> {
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 ),
               ),
-              const SizedBox(width: AppTheme.spacingMd),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppTheme.spacingMd,
@@ -1586,54 +1608,55 @@ class _PharmacyReportsPageState extends State<PharmacyReportsPage> {
     required Widget header,
     required Widget child,
   }) {
-    final headerHeight = _reportsHeaderHeight(context);
+    // A phone has no room to pin a header this tall: it scrolls with the page.
+    if (MediaQuery.sizeOf(context).width < AppTheme.mobileBreakpoint) {
+      return Scaffold(
+        backgroundColor: AppTheme.background,
+        body: SafeArea(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                header,
+                Padding(
+                  padding: const EdgeInsets.all(AppTheme.spacingMd),
+                  child: child,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
+    // The header stays put above the scrolling content, at its own height.
+    // It used to be given a height guessed from the window's width, while
+    // its layout follows the narrower space beside the sidebar, so on a
+    // tablet the guess was 140px short.
     return Scaffold(
       backgroundColor: AppTheme.background,
       body: SafeArea(
-        child: Stack(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Align(
-              alignment: Alignment.topCenter,
-              child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(
-                  AppTheme.spacingLg,
-                  headerHeight + AppTheme.spacingLg,
-                  AppTheme.spacingLg,
-                  AppTheme.spacingLg,
+            header,
+            Expanded(
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(AppTheme.spacingLg),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                        maxWidth: AppTheme.maxContentWidth),
+                    child: child,
+                  ),
                 ),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: AppTheme.maxContentWidth),
-                  child: child,
-                ),
-              ),
-            ),
-            Align(
-              alignment: Alignment.topLeft,
-              child: SizedBox(
-                width: double.infinity,
-                height: headerHeight,
-                child: header,
               ),
             ),
           ],
         ),
       ),
     );
-  }
-
-  double _reportsHeaderHeight(BuildContext context) {
-    final width = MediaQuery.of(context).size.width;
-
-    if (width >= 860) {
-      return 204;
-    }
-
-    if (width >= AppTheme.mobileBreakpoint) {
-      return 228;
-    }
-
-    return 276;
   }
 
   Widget _buildPageHeader({
@@ -1697,6 +1720,36 @@ class _PharmacyReportsPageState extends State<PharmacyReportsPage> {
           if (trailing != null) trailing,
         ],
       ),
+    );
+  }
+
+  /// A card's title with its actions beside it, or under it on a phone.
+  Widget _titleWithActions({
+    required Widget title,
+    required List<Widget> actions,
+  }) {
+    if (MediaQuery.sizeOf(context).width < AppTheme.mobileBreakpoint) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          title,
+          const SizedBox(height: AppTheme.spacingSm),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: actions,
+          ),
+        ],
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: title),
+        for (final action in actions) ...[
+          const SizedBox(width: AppTheme.spacingMd),
+          action,
+        ],
+      ],
     );
   }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:pholders_app/core/di/service_locator.dart';
 import 'package:pholders_app/core/network/api_exception.dart';
+import 'package:pholders_app/shared/utils/responsive_helper.dart';
 import 'package:pholders_app/features/doctor/patients/data/patient_record_repository.dart';
 import 'package:pholders_app/features/doctor/patients/presentation/patient_table.dart'
     show ActionsMenu, ActionsMenuItem;
@@ -170,7 +171,7 @@ class _MedicationScreenState extends State<MedicationScreen> {
         // Given a height on a wide screen, the history card takes what the
         // cards above leave and scrolls its own rows, so the page holds still.
         final fill = wide && widget.height != null;
-        return SizedBox(
+        final page = SizedBox(
           height: fill ? widget.height : null,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -184,6 +185,11 @@ class _MedicationScreenState extends State<MedicationScreen> {
             ],
           ),
         );
+        // Not filling a height it was given, the cards can be taller than
+        // the space (on a phone, always): scroll rather than overflow.
+        return !fill && c.hasBoundedHeight
+            ? SingleChildScrollView(child: page)
+            : page;
       }),
     );
   }
@@ -258,20 +264,37 @@ class _CardTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tile = Container(
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(
+        color: _paleTeal,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Icon(icon, size: 18, color: _ink),
+    );
+    final heading = Text(title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 17, color: _ink));
+    // On a phone what sits beside the title goes under it instead.
+    if (ResponsiveHelper.isMobile(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [tile, const SizedBox(width: 12), Expanded(child: heading)]),
+          if (trailing != null) ...[
+            const SizedBox(height: 10),
+            Align(alignment: Alignment.centerLeft, child: trailing),
+          ],
+        ],
+      );
+    }
     return Row(
       children: [
-        Container(
-          width: 32,
-          height: 32,
-          decoration: BoxDecoration(
-            color: _paleTeal,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Icon(icon, size: 18, color: _ink),
-        ),
+        tile,
         const SizedBox(width: 12),
-        Text(title, style: const TextStyle(fontSize: 17, color: _ink)),
-        const Spacer(),
+        Expanded(child: heading),
         if (trailing != null) trailing!,
       ],
     );
@@ -834,7 +857,9 @@ class _MedicationHistoryCardState extends State<_MedicationHistoryCard> {
           _CardTitle(
             icon: Icons.medical_services_outlined,
             title: 'Medication history',
-            trailing: Row(
+            // The search over the button on a phone, full width.
+            trailing: StackOnPhone(
+              gap: 8,
               children: [
                 SizedBox(
                   width: 230,
@@ -869,6 +894,7 @@ class _MedicationHistoryCardState extends State<_MedicationHistoryCard> {
                       borderRadius: BorderRadius.circular(17),
                     ),
                     child: const Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         CircleAvatar(
                           radius: 14,
@@ -886,9 +912,21 @@ class _MedicationHistoryCardState extends State<_MedicationHistoryCard> {
             ),
           ),
           const SizedBox(height: 14),
-          const _MedHeader(),
-          const Divider(height: 12, color: _line),
-          body,
+          if (widget.fill) ...[
+            const _MedHeader(),
+            const Divider(height: 12, color: _line),
+            body,
+          ] else
+            // On a phone the table keeps its columns and scrolls sideways.
+            ResponsiveHelper.tableOnPhone(
+              context,
+              Column(children: [
+                const _MedHeader(),
+                const Divider(height: 12, color: _line),
+                body,
+              ]),
+              width: 680,
+            ),
         ],
       ),
     );

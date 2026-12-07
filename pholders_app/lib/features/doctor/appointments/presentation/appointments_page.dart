@@ -6,6 +6,7 @@ import 'package:redux/redux.dart';
 
 import '../../../../app/app_state.dart';
 import '../../../../shared/theme/app_theme.dart';
+import '../../../../shared/utils/responsive_helper.dart';
 import '../../../../shared/widgets/app_feedback.dart';
 import '../data/models/appointment.dart';
 import '../redux/appointments_actions.dart';
@@ -72,51 +73,59 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
   @override
   Widget build(BuildContext context) {
     // As the patients page: white round the edge, the pale rounded panel
-    // filling the rest.
+    // filling the rest. On a phone the title sits over the search and the
+    // page scrolls as a whole.
+    final compact = ResponsiveHelper.isMobile(context);
+    final heading = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Appointments',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: compact ? 24 : 30, color: Colors.black),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Stay organized and on track with your calendar',
+          style: TextStyle(fontSize: compact ? 15 : 18, color: _muted),
+        ),
+      ],
+    );
+    final search = _SearchField(
+      controller: _searchController,
+      hint: 'Search by patient, reason or status',
+      onChanged: (value) => setState(() => _query = value),
+      width: compact ? double.infinity : 300,
+    );
     return Scaffold(
       backgroundColor: Colors.white,
       body: Padding(
-        padding: const EdgeInsets.fromLTRB(31, 0, 38, 26),
+        padding: ResponsiveHelper.pageMargin(context),
         child: Container(
           width: double.infinity,
           decoration: BoxDecoration(
             color: _panelBg,
-            borderRadius: BorderRadius.circular(32),
+            borderRadius: BorderRadius.circular(compact ? 20 : 32),
           ),
-          padding: const EdgeInsets.fromLTRB(33, 30, 33, 22),
-          child: Column(
+          padding: ResponsiveHelper.panelPadding(context),
+          child: ResponsiveHelper.scrollOnPhone(context, Column(
             crossAxisAlignment: CrossAxisAlignment.start,
               children: [
               // ── Title and search ───────────────────────────────────────────
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Appointments',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 30, color: Colors.black),
-                        ),
-                        SizedBox(height: 6),
-                        Text(
-                          'Stay organized and on track with your calendar',
-                          style: TextStyle(fontSize: 18, color: _muted),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  _SearchField(
-                    controller: _searchController,
-                    hint: 'Search by patient, reason or status',
-                    onChanged: (value) => setState(() => _query = value),
-                  ),
-                ],
-              ),
+              if (compact) ...[
+                heading,
+                const SizedBox(height: 14),
+                search,
+              ] else
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: heading),
+                    const SizedBox(width: 16),
+                    search,
+                  ],
+                ),
               const SizedBox(height: 20),
 
               // ── Tab bar ────────────────────────────────────────────────────
@@ -144,8 +153,9 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
 
               // ── Calendar content ───────────────────────────────────────────
               // Straight on the panel, as in the design: no box round it.
-              Expanded(
-                child: SizedBox(
+              ResponsiveHelper.fill(
+                context,
+                SizedBox(
                   width: double.infinity,
                   child: Column(
                     children: [
@@ -181,7 +191,7 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                 ),
               ),
             ],
-          ),
+          )),
         ),
       ),
     );
@@ -220,16 +230,18 @@ class _SearchField extends StatelessWidget {
     required this.controller,
     required this.hint,
     required this.onChanged,
+    this.width = 300,
   });
 
   final TextEditingController controller;
   final String hint;
   final ValueChanged<String> onChanged;
+  final double width;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 300,
+      width: width,
       height: 40,
       child: ValueListenableBuilder<TextEditingValue>(
         valueListenable: controller,
@@ -359,18 +371,17 @@ class _TabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final tabs = labels;
     const activeColor = _teal;
+    // The design's 72px between tabs is wider than a phone; there the tabs
+    // sit closer. Any window too narrow for them scrolls them sideways.
+    final compact = ResponsiveHelper.isMobile(context);
 
-    return Container(
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: _rule, width: 2)),
-      ),
-      child: Row(
+    final row = Row(
         children: List.generate(tabs.length, (i) {
           final isSelected = i == selectedIndex;
           return GestureDetector(
             onTap: () => onTabChanged(i),
             child: Padding(
-              padding: const EdgeInsets.only(left: 4, right: 72),
+              padding: EdgeInsets.only(left: 4, right: compact ? 20 : 72),
               child: Column(
                 children: [
                   Padding(
@@ -400,7 +411,13 @@ class _TabBar extends StatelessWidget {
             ),
           );
         }),
+    );
+    return Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: _rule, width: 2)),
       ),
+      child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: row),
     );
   }
 }
@@ -431,10 +448,10 @@ class _CalendarHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(0, 28, 0, 14),
-      child: Row(
-        children: [
+    // On a phone the period and its arrows take one row, and the Day / Week /
+    // Month toggle and the date chip the next.
+    final compact = ResponsiveHelper.isMobile(context);
+    final arrowsAndLabel = <Widget>[
           IconButton(
             tooltip: 'Previous ${viewMode.toLowerCase()}',
             visualDensity: VisualDensity.compact,
@@ -453,13 +470,11 @@ class _CalendarHeader extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 22, color: _muted),
+              style: TextStyle(fontSize: compact ? 18 : 22, color: _muted),
             ),
           ),
-          const SizedBox(width: 12),
-          _ViewToggle(selected: viewMode, onChanged: onViewModeChanged),
-          const SizedBox(width: 16),
-          InkWell(
+    ];
+    final dateChip = InkWell(
             onTap: onPickDate,
             borderRadius: BorderRadius.circular(20),
             child: Container(
@@ -482,7 +497,32 @@ class _CalendarHeader extends StatelessWidget {
                 ],
               ),
             ),
-          ),
+          );
+    final toggle = _ViewToggle(
+        selected: viewMode, onChanged: onViewModeChanged, compact: compact);
+
+    if (compact) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(0, 16, 0, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: arrowsAndLabel),
+            const SizedBox(height: 10),
+            Row(children: [toggle, const SizedBox(width: 10), dateChip]),
+          ],
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 28, 0, 14),
+      child: Row(
+        children: [
+          ...arrowsAndLabel,
+          const SizedBox(width: 12),
+          toggle,
+          const SizedBox(width: 16),
+          dateChip,
         ],
       ),
     );
@@ -491,9 +531,14 @@ class _CalendarHeader extends StatelessWidget {
 
 class _ViewToggle extends StatelessWidget {
 
-  const _ViewToggle({required this.selected, required this.onChanged});
+  const _ViewToggle({
+    required this.selected,
+    required this.onChanged,
+    this.compact = false,
+  });
   final String selected;
   final ValueChanged<String> onChanged;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -516,7 +561,7 @@ class _ViewToggle extends StatelessWidget {
           return GestureDetector(
             onTap: () => onChanged(opt),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 20),
               height: 40,
               decoration: BoxDecoration(
                 color: isSelected ? activeColor : Colors.transparent,
@@ -565,6 +610,8 @@ class _TimeGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hours = _hours;
+    // A narrower hour gutter on a phone, to leave the cards room.
+    final compact = ResponsiveHelper.isMobile(context);
 
     return Column(
       children: List.generate(hours.length, (i) {
@@ -578,14 +625,14 @@ class _TimeGrid extends StatelessWidget {
         // the row is exactly as tall as its cards (measuring the cards'
         // intrinsic height under-counted wrapped text and overflowed).
         return Container(
-          constraints: const BoxConstraints(minHeight: 150),
+          constraints: BoxConstraints(minHeight: compact ? 90 : 150),
           decoration: const BoxDecoration(
             border: Border(bottom: BorderSide(color: _rule, width: 2)),
           ),
           child: Stack(
             children: [
               Positioned(
-                left: 72,
+                left: compact ? 51 : 72,
                 top: 0,
                 bottom: 0,
                 child: Container(width: 1.5, color: const Color(0xFFC9DADB)),
@@ -594,12 +641,13 @@ class _TimeGrid extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(
-                width: 73.5,
+                width: compact ? 52 : 73.5,
                 child: Padding(
-                  padding: const EdgeInsets.only(top: 14, left: 16),
+                  padding: EdgeInsets.only(top: 14, left: compact ? 4 : 16),
                   child: Text(
                     label,
-                    style: const TextStyle(fontSize: 16, color: _muted),
+                    style: TextStyle(
+                        fontSize: compact ? 13 : 16, color: _muted),
                   ),
                 ),
               ),
@@ -608,7 +656,9 @@ class _TimeGrid extends StatelessWidget {
                 child: appts.isEmpty
                     ? const SizedBox.shrink()
                     : Padding(
-                        padding: const EdgeInsets.fromLTRB(32, 28, 16, 20),
+                        padding: compact
+                            ? const EdgeInsets.fromLTRB(6, 14, 0, 8)
+                            : const EdgeInsets.fromLTRB(32, 28, 16, 20),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: appts
@@ -645,6 +695,51 @@ class _AppointmentCard extends StatelessWidget {
     );
   }
 
+  Widget _compactBody(TextStyle label, TextStyle value) {
+    Widget field(String name, String text) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(name, style: label),
+            const SizedBox(height: 2),
+            Text(text,
+                maxLines: 2, overflow: TextOverflow.ellipsis, style: value),
+          ],
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                '${data.timeRange}  ·  ${data.formattedDate}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.black),
+              ),
+            ),
+            const SizedBox(width: 6),
+            _StatusBadge(status: data.statusLabel),
+            const SizedBox(width: 4),
+            Image.asset('assets/arrow-actions-icon.png', width: 16, height: 16),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: field('Service', data.reason ?? 'Consultation')),
+            const SizedBox(width: 10),
+            Expanded(child: field('Patient', data.patientName)),
+          ],
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // The design's card: pale teal with a solid teal edge, four columns
@@ -653,6 +748,7 @@ class _AppointmentCard extends StatelessWidget {
     const leftBorder = _teal;
     const label = TextStyle(fontSize: 13, color: _muted);
     const value = TextStyle(fontSize: 12, color: Colors.black);
+    final compact = ResponsiveHelper.isMobile(context);
     Widget rule() => Container(
           width: 1,
           height: 44,
@@ -667,7 +763,9 @@ class _AppointmentCard extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         child: Container(
         margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+        padding: compact
+            ? const EdgeInsets.fromLTRB(12, 10, 10, 10)
+            : const EdgeInsets.fromLTRB(16, 14, 12, 14),
         decoration: BoxDecoration(
           color: bgColor,
           borderRadius: BorderRadius.circular(6),
@@ -675,7 +773,11 @@ class _AppointmentCard extends StatelessWidget {
             left: BorderSide(color: leftBorder, width: 4),
           ),
         ),
-      child: Row(
+      // On a phone the four columns do not fit across: time, status and the
+      // arrow go on top, the service and the patient under them.
+      child: compact
+          ? _compactBody(label, value)
+          : Row(
         children: [
           // Time + Date
           SizedBox(

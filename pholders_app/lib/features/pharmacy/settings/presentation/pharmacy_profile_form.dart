@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/routing/app_routes.dart';
+import '../../../../shared/utils/responsive_helper.dart';
 import '../../../../shared/widgets/settings_sidebar.dart';
 import '../data/pharmacy_profile.dart';
 
@@ -237,20 +238,16 @@ class _PharmacyProfileFormState extends State<PharmacyProfileForm> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _fieldBg,
-      body: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SettingsSidebar(
-            selectedItemId: widget.selectedItemId,
-            onMenuItemSelected: (id) => openPharmacySetting(context, id),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: _card(),
-            ),
-          ),
-        ],
+      body: SettingsWithMenu(
+        onBack: () => context.go(AppRoutes.pharmacySettings),
+        menu: SettingsSidebar(
+          selectedItemId: widget.selectedItemId,
+          onMenuItemSelected: (id) => openPharmacySetting(context, id),
+        ),
+        child: SingleChildScrollView(
+          padding: EdgeInsets.all(_compact ? 12 : 24),
+          child: _card(),
+        ),
       ),
     );
   }
@@ -270,7 +267,7 @@ class _PharmacyProfileFormState extends State<PharmacyProfileForm> {
               Container(width: 11, color: _tealBorder),
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.all(28),
+                  padding: EdgeInsets.all(_compact ? 16 : 28),
                   child: _body(),
                 ),
               ),
@@ -420,7 +417,23 @@ class _PharmacyProfileFormState extends State<PharmacyProfileForm> {
     );
   }
 
-  Widget _row(String label, Widget input) => Padding(
+  /// Whether this is a phone, where each label sits over its field.
+  bool get _compact => ResponsiveHelper.isMobile(context);
+
+  Widget _row(String label, Widget input) => _compact
+      ? Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(label,
+                  style: const TextStyle(fontSize: 13, color: _textMuted)),
+              const SizedBox(height: 6),
+              input,
+            ],
+          ),
+        )
+      : Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -484,7 +497,7 @@ class _PharmacyProfileFormState extends State<PharmacyProfileForm> {
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(children: [
         SizedBox(
-          width: 150,
+          width: _compact ? 130 : 150,
           child: Text(
             label,
             style: const TextStyle(fontSize: 13, color: _textMuted),

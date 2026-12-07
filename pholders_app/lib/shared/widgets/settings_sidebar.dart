@@ -1,6 +1,60 @@
 import 'package:flutter/material.dart';
 
 import '../models/settings_menu_item.dart';
+import '../utils/responsive_helper.dart';
+
+/// The settings menu beside a settings page: on a desktop, [menu] down the
+/// left and [child] filling the rest. A phone has no room for both (the
+/// 250px menu left a page about 90px), so there the settings home
+/// ([isHome]) is the menu alone, and every other page is shown on its own
+/// under a link back to it.
+class SettingsWithMenu extends StatelessWidget {
+  const SettingsWithMenu({
+    super.key,
+    required this.menu,
+    required this.child,
+    this.onBack,
+    this.isHome = false,
+    this.crossAxisAlignment = CrossAxisAlignment.start,
+  });
+
+  final Widget menu;
+  final Widget child;
+
+  /// Back to the settings home, from a page on a phone. Leave it out when
+  /// the page has its own back arrow.
+  final VoidCallback? onBack;
+  final bool isHome;
+  final CrossAxisAlignment crossAxisAlignment;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!ResponsiveHelper.isMobile(context)) {
+      return Row(
+        crossAxisAlignment: crossAxisAlignment,
+        children: [menu, Expanded(child: child)],
+      );
+    }
+    if (isHome) return SizedBox.expand(child: menu);
+    final back = onBack;
+    if (back == null) return child;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 4, 0, 0),
+          child: TextButton.icon(
+            onPressed: back,
+            icon: const Icon(Icons.arrow_back, size: 18),
+            label: const Text('Settings'),
+            style: TextButton.styleFrom(foregroundColor: const Color(0xFF309CA3)),
+          ),
+        ),
+        Expanded(child: child),
+      ],
+    );
+  }
+}
 
 /// Settings sidebar used across all pages under the Settings section.
 ///

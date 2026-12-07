@@ -8,6 +8,7 @@ import '../../../../core/api/api_exception.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/realtime/realtime_gateway.dart';
 import '../../../../core/routing/app_routes.dart';
+import '../../../../shared/utils/responsive_helper.dart';
 import '../data/order_workflow_api.dart';
 
 /// Pharmacy Order Detail page matching the Figma design.
@@ -675,22 +676,19 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
 
   // ─── Detail Card ─────────────────────────────────────────────────────────
   Widget _buildDetailCard(BuildContext context) {
+    // The teal edge is a border rather than a strip sized by IntrinsicHeight,
+    // which under-measured wrapped text (a long email) and cut the card short.
+    final compact = ResponsiveHelper.isMobile(context);
     return ClipRRect(
       borderRadius: BorderRadius.circular(25),
       child: Container(
         width: double.infinity,
-        decoration: BoxDecoration(
+        decoration: const BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(25),
+          border: Border(left: BorderSide(color: _tealBorder, width: 11)),
         ),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(width: 11, color: _tealBorder),
-              Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.all(24),
+                  padding: EdgeInsets.all(compact ? 14 : 24),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -724,10 +722,6 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                     ],
                   ),
                 ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

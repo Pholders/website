@@ -4,6 +4,7 @@ import 'package:flutter_redux/flutter_redux.dart';
 import '../../../../app/app_state.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/network/api_exception.dart';
+import '../../../../shared/utils/responsive_helper.dart';
 import '../../appointments/data/models/appointment.dart';
 import '../../appointments/redux/appointments_actions.dart';
 import '../../dashboard/data/dashboard_summary.dart' as summary;
@@ -147,7 +148,9 @@ class _PatientOverviewState extends State<PatientOverview> {
           return Container(
             height: fill ? widget.height : null,
             // Lined up with the tabs above it on the panel.
-            padding: const EdgeInsets.fromLTRB(32, 26, 32, 26),
+            padding: ResponsiveHelper.isMobile(context)
+                ? const EdgeInsets.fromLTRB(10, 16, 10, 16)
+                : const EdgeInsets.fromLTRB(32, 26, 32, 26),
             decoration: widget.framed
                 ? BoxDecoration(
                     color: _panelBg,
@@ -266,6 +269,15 @@ class _ProfileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Side by side only with room for the 360px photo side and the details;
+    // on a phone or a narrow tablet the photo side sits over the details.
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          _build(context, compact: constraints.maxWidth < 700),
+    );
+  }
+
+  Widget _build(BuildContext context, {required bool compact}) {
     final held = appointments.where((a) => a.status != 'cancelled').toList()
       ..sort(_byWhen);
     final today = DateTime(now.year, now.month, now.day);
@@ -289,22 +301,17 @@ class _ProfileCard extends StatelessWidget {
       null => '—',
     };
 
-    // Both halves stand as tall as the taller one, as in the design.
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // The photo side, on the teal edge the design curves around.
-          Container(
-            // Wide enough for an email address on one line.
-            width: 360,
+    // The photo side, on the teal edge the design curves around.
+    final photoSide = Container(
             decoration: BoxDecoration(
               color: _aqua,
               borderRadius: BorderRadius.circular(28),
             ),
             padding: const EdgeInsets.only(left: 10),
             child: Container(
-              padding: const EdgeInsets.fromLTRB(24, 22, 20, 24),
+              padding: compact
+                  ? const EdgeInsets.fromLTRB(16, 16, 14, 16)
+                  : const EdgeInsets.fromLTRB(24, 22, 20, 24),
               decoration: BoxDecoration(
                 color: const Color(0xFFD3EEF0),
                 borderRadius: BorderRadius.circular(28),
@@ -318,8 +325,8 @@ class _ProfileCard extends StatelessWidget {
                     patient.name,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 30,
+                    style: TextStyle(
+                      fontSize: compact ? 24 : 30,
                       fontWeight: FontWeight.w400,
                       color: Colors.black,
                     ),
@@ -340,11 +347,11 @@ class _ProfileCard extends StatelessWidget {
                 ],
               ),
             ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(32, 26, 28, 20),
+          );
+    final infoSide = Container(
+              padding: compact
+                  ? const EdgeInsets.fromLTRB(16, 16, 14, 16)
+                  : const EdgeInsets.fromLTRB(32, 26, 28, 20),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(28),
@@ -379,8 +386,23 @@ class _ProfileCard extends StatelessWidget {
                   _VitalsStrip(vitals: vitals),
                 ],
               ),
-            ),
-          ),
+            );
+
+    if (compact) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [photoSide, const SizedBox(height: 10), infoSide],
+      );
+    }
+    // Both halves stand as tall as the taller one, as in the design.
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Wide enough for an email address on one line.
+          SizedBox(width: 360, child: photoSide),
+          const SizedBox(width: 10),
+          Expanded(child: infoSide),
         ],
       ),
     );
@@ -426,10 +448,10 @@ class _InfoGrid extends StatelessWidget {
   const _InfoGrid({required this.fields});
   final List<(String, String)> fields;
 
-  static const _columns = 3;
-
   @override
   Widget build(BuildContext context) {
+    // Three across on a desktop; two on a phone.
+    final columns = ResponsiveHelper.isMobile(context) ? 2 : 3;
     Widget cell((String, String) field) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -448,13 +470,13 @@ class _InfoGrid extends StatelessWidget {
     // its content.
     return Column(
       children: [
-        for (var start = 0; start < fields.length; start += _columns)
+        for (var start = 0; start < fields.length; start += columns)
           Padding(
             padding: EdgeInsets.only(top: start == 0 ? 0 : 22),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (var i = start; i < start + _columns; i++) ...[
+                for (var i = start; i < start + columns; i++) ...[
                   if (i > start) const SizedBox(width: 16),
                   Expanded(
                     child: i < fields.length
@@ -728,15 +750,19 @@ class _VisitsPanelState extends State<_VisitsPanel> {
     }
 
     final n = widget.now;
+    // On a phone the tabs sit closer and scroll sideways.
+    final compact = ResponsiveHelper.isMobile(context);
     return _Card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
             children: [
               for (var i = 0; i < tabs.length; i++)
                 Padding(
-                  padding: const EdgeInsets.only(right: 40),
+                  padding: EdgeInsets.only(right: compact ? 20 : 40),
                   child: InkWell(
                     onTap: () => setState(() => _tab = i),
                     child: Container(
@@ -761,15 +787,18 @@ class _VisitsPanelState extends State<_VisitsPanel> {
                   ),
                 ),
             ],
-          ),
+          )),
           const SizedBox(height: 16),
           Row(
             children: [
               const Icon(Icons.calendar_month_outlined, size: 18, color: _ink),
               const SizedBox(width: 8),
-              Text(
-                'Today, ${_weekdays[n.weekday - 1]} ${_longDate(n)}',
-                style: const TextStyle(fontSize: 13, color: Colors.black),
+              Flexible(
+                child: Text(
+                  'Today, ${_weekdays[n.weekday - 1]} ${_longDate(n)}',
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13, color: Colors.black),
+                ),
               ),
             ],
           ),
@@ -866,6 +895,67 @@ class _VisitCard extends StatelessWidget {
           margin: const EdgeInsets.symmetric(horizontal: 16),
           color: const Color(0xFF9FB2B4),
         );
+    final pill = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      decoration: BoxDecoration(
+        color: a.status == 'cancelled' ? const Color(0xFFBDBDBD) : _teal,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Text(
+        a.statusLabel,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+            fontSize: 13, color: Colors.white, fontWeight: FontWeight.w600),
+      ),
+    );
+
+    // On a phone the four columns do not fit across: the time and status go
+    // on top, the service and the doctor under them.
+    if (ResponsiveHelper.isMobile(context)) {
+      return Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+        decoration: BoxDecoration(
+          color: highlighted ? _purpleBg : _visitBg,
+          borderRadius: BorderRadius.circular(6),
+          border: Border(
+            left: BorderSide(color: highlighted ? _purple : _darkTeal, width: 4),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Expanded(
+                child: Text(
+                  [
+                    if (a.timeRange.isNotEmpty) a.timeRange,
+                    a.formattedDate,
+                  ].join('  ·  '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.black),
+                ),
+              ),
+              const SizedBox(width: 8),
+              pill,
+            ]),
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                column('Service', a.reason ?? 'Consultation'),
+                const SizedBox(width: 10),
+                column('Doctor', doctorName ?? 'You'),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),

@@ -10,6 +10,7 @@ import '../../../auth/data/models/doctor.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 
+import '../../../../shared/utils/responsive_helper.dart';
 import '../../../../shared/widgets/settings_shell.dart';
 import 'settings_frame.dart';
 import '../../../../core/images/background_removal.dart';
@@ -146,7 +147,7 @@ class _ProfileDetailsState extends State<_ProfileDetails> {
                 context,
                 title: 'Profile Details',
                 children: [
-                  Row(
+                  StackOnPhone(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
@@ -214,7 +215,7 @@ class _ProfileDetailsState extends State<_ProfileDetails> {
       children: [
         const SettingsSectionTitle('Personal Information', muted: true),
         const SizedBox(height: 8),
-        Row(
+        StackOnPhone(
           children: [
             Expanded(
               child: _Field(
@@ -234,7 +235,7 @@ class _ProfileDetailsState extends State<_ProfileDetails> {
         const SizedBox(height: 24),
         const SettingsSectionTitle('Contact Information', muted: true),
         const SizedBox(height: 8),
-        Row(
+        StackOnPhone(
           children: [
             // The endpoint strips email before writing, so it is shown but
             // never editable rather than silently discarded on save.
@@ -269,8 +270,14 @@ class _ProfileDetailsState extends State<_ProfileDetails> {
             child: Text(error,
                 style: const TextStyle(fontSize: 13, color: Color(0xFFCC1111))),
           ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.end,
+        // Wraps rather than overflowing when both buttons will not fit; full
+        // width so they still sit on the right.
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+          alignment: WrapAlignment.end,
+          spacing: 12,
+          runSpacing: 8,
           children: [
             if (_isEditing) ...[
               SettingsButton(
@@ -280,7 +287,6 @@ class _ProfileDetailsState extends State<_ProfileDetails> {
                 filled: false,
                 onTap: vm.isSaving ? null : () => _cancel(vm.doctor),
               ),
-              const SizedBox(width: 12),
             ],
             SettingsButton(
               _isEditing ? (vm.isSaving ? 'Saving…' : 'Save Changes') : 'Edit',
@@ -294,7 +300,7 @@ class _ProfileDetailsState extends State<_ProfileDetails> {
                       : () => setState(() => _isEditing = true),
             ),
           ],
-        ),
+        )),
       ],
     );
   }
@@ -710,14 +716,16 @@ class _ProfessionalDetailsState extends State<_ProfessionalDetails> {
                 title: 'Professional Details',
                 children: [
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 28),
+                    padding: EdgeInsets.symmetric(
+                        horizontal:
+                            ResponsiveHelper.isMobile(context) ? 0 : 28),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const SettingsSectionTitle('Medical Credentials',
                             muted: true),
                         const SizedBox(height: 8),
-                        Row(
+                        StackOnPhone(
                           children: [
                             // There was a "Medical License Number" here with nowhere to
                             // be stored; in South Africa the HPCSA number is the
@@ -743,7 +751,7 @@ class _ProfessionalDetailsState extends State<_ProfessionalDetails> {
                           ],
                         ),
                         const SizedBox(height: 24),
-                        Row(
+                        StackOnPhone(
                           children: [
                             Expanded(
                               child: Column(
@@ -789,7 +797,7 @@ class _ProfessionalDetailsState extends State<_ProfessionalDetails> {
                         const SettingsSectionTitle('Practice Information',
                             muted: true),
                         const SizedBox(height: 8),
-                        Row(
+                        StackOnPhone(
                           children: [
                             Expanded(
                               child: _Field(
@@ -807,7 +815,7 @@ class _ProfessionalDetailsState extends State<_ProfessionalDetails> {
                           ],
                         ),
                         const SizedBox(height: 24),
-                        Row(
+                        StackOnPhone(
                           children: [
                             Expanded(
                               child: _Field(
@@ -1057,7 +1065,8 @@ class _DayHoursRow extends StatelessWidget {
       child: Row(
         children: [
           SizedBox(
-            width: 150,
+            // The design's 150px label leaves a phone no room for the hours.
+            width: ResponsiveHelper.isMobile(context) ? 96 : 150,
             child: _SchemeCheck(
               label: _label,
               checked: open,
@@ -1068,22 +1077,26 @@ class _DayHoursRow extends StatelessWidget {
             ),
           ),
           if (open) ...[
-            SizedBox(
-              width: 90,
-              child: _TimeBox(
-                value: window!.from,
-                onChanged: (v) => onChanged(_Window(v, window!.to)),
+            Flexible(
+              child: SizedBox(
+                width: 90,
+                child: _TimeBox(
+                  value: window!.from,
+                  onChanged: (v) => onChanged(_Window(v, window!.to)),
+                ),
               ),
             ),
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 8),
               child: Text('to', style: TextStyle(fontSize: 11)),
             ),
-            SizedBox(
-              width: 90,
-              child: _TimeBox(
-                value: window!.to,
-                onChanged: (v) => onChanged(_Window(window!.from, v)),
+            Flexible(
+              child: SizedBox(
+                width: 90,
+                child: _TimeBox(
+                  value: window!.to,
+                  onChanged: (v) => onChanged(_Window(window!.from, v)),
+                ),
               ),
             ),
           ] else

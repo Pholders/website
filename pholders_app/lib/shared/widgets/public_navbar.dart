@@ -32,8 +32,10 @@ class PublicNavbar extends StatelessWidget {
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final isDesktop = width >= AppTheme.tabletBreakpoint;
-    // The Figma frame is 1440 wide; narrower desktops shrink the type.
-    final linkSize = width >= 1280 ? 22.0 : 18.0;
+    // The Figma frame is 1440 wide; narrower desktops shrink the type, the
+    // logo and the gaps, or the links ran 80px past the bar at 1024.
+    final roomy = width >= 1280;
+    final linkSize = roomy ? 22.0 : 16.0;
 
     return Container(
       height: isDesktop ? 88 : 64,
@@ -41,7 +43,7 @@ class PublicNavbar extends StatelessWidget {
         color: AppTheme.landingAqua.withValues(alpha: 0.2),
         borderRadius: BorderRadius.circular(25),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      padding: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 12),
       child: Row(
         children: [
           // ── Nav links + icon (desktop only) ─────────────────────────────────
@@ -68,7 +70,7 @@ class PublicNavbar extends StatelessWidget {
                   // PHolders icon between Services and How It Works
                   Image.asset(
                     'assets/PHolders-icon.png',
-                    height: 64,
+                    height: roomy ? 64 : 48,
                     fit: BoxFit.contain,
                   ),
                   _NavLinkButton(
@@ -84,10 +86,28 @@ class PublicNavbar extends StatelessWidget {
                 ],
               ),
             )
-          else
+          else ...[
+            // Phones and tablets had only the action button here, so the
+            // Features, About, Services, How It Works and Contact pages could
+            // not be reached. The logo, and the links in a menu.
+            Image.asset(
+              'assets/PHolders-icon.png',
+              height: 40,
+              fit: BoxFit.contain,
+            ),
             const Spacer(),
+            PopupMenuButton<GlobalKey>(
+              tooltip: 'Menu',
+              icon: const Icon(Icons.menu, color: AppTheme.landingTeal),
+              onSelected: (key) => _handleTap(context, key),
+              itemBuilder: (_) => [
+                for (final (label, key) in _links)
+                  PopupMenuItem(value: key, child: Text(label)),
+              ],
+            ),
+          ],
 
-          SizedBox(width: isDesktop ? 52 : 16),
+          SizedBox(width: isDesktop ? (roomy ? 52 : 24) : 8),
 
           // ── Action button (Login / Signup) ───────────────────────────────────
           MouseRegion(
@@ -96,7 +116,8 @@ class PublicNavbar extends StatelessWidget {
               onTap: () => context.go(actionRoute),
               child: Container(
                 height: isDesktop ? 48 : 40,
-                padding: EdgeInsets.symmetric(horizontal: isDesktop ? 34 : 24),
+                padding: EdgeInsets.symmetric(
+                    horizontal: isDesktop && roomy ? 34 : 24),
                 decoration: BoxDecoration(
                   color: AppTheme.landingAqua,
                   borderRadius: BorderRadius.circular(25),
@@ -118,6 +139,15 @@ class PublicNavbar extends StatelessWidget {
       ),
     );
   }
+
+  /// The links, in the order the desktop bar shows them.
+  static final List<(String, GlobalKey)> _links = [
+    ('Features', LandingKeys.features),
+    ('About', LandingKeys.about),
+    ('Services', LandingKeys.services),
+    ('How It Works', LandingKeys.howItWorks),
+    ('Contact', LandingKeys.support),
+  ];
 
   void _handleTap(BuildContext context, GlobalKey key) {
     if (onNavLinkTap != null) {

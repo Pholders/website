@@ -245,10 +245,18 @@ class _DoctorNotificationsPageState extends State<DoctorNotificationsPage> {
   }
 
   Widget _headerButton(IconData icon, String label, VoidCallback? onTap) {
-    return GestureDetector(
+    // On a phone the buttons show only their icons; the words stay as the
+    // tooltip and for screen readers.
+    final compact = MediaQuery.sizeOf(context).width < AppTheme.mobileBreakpoint;
+    return Tooltip(
+      message: label,
+      child: Semantics(
+      button: true,
+      label: label,
+      child: GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        padding: EdgeInsets.symmetric(horizontal: compact ? 9 : 14, vertical: 9),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
@@ -258,19 +266,21 @@ class _DoctorNotificationsPageState extends State<DoctorNotificationsPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(icon, color: const Color(0xFF309CA3), size: 16),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 12,
-                color: Color(0xFF309CA3),
-                fontWeight: FontWeight.w600,
+            if (!compact) ...[
+              const SizedBox(width: 8),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFF309CA3),
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),
-    );
+    )));
   }
 
   Widget _buildFilterChips() {

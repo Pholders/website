@@ -7,6 +7,7 @@ import 'package:redux/redux.dart';
 
 import '../../../../app/app_state.dart';
 import '../../../../core/routing/app_routes.dart';
+import '../../../../shared/utils/responsive_helper.dart';
 import '../../../../shared/widgets/doctor_search_scope.dart';
 import '../../appointments/data/models/appointment.dart';
 import '../../appointments/redux/appointments_actions.dart';
@@ -249,43 +250,62 @@ class _PatientsViewState extends State<_PatientsView> {
       );
     }
 
+    // On a phone the tabs scroll sideways with the alert under them, and the
+    // page scrolls as a whole.
+    final compact = ResponsiveHelper.isMobile(context);
+    final chips = PatientFilterChips(
+      selected: _tab,
+      onSelected: (tab) => setState(() => _tab = tab),
+    );
     return Container(
       color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(31, 0, 38, 26),
+      padding: ResponsiveHelper.pageMargin(context),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(33, 30, 33, 22),
+        padding: ResponsiveHelper.panelPadding(context),
         decoration: BoxDecoration(
           color: _panelBg,
-          borderRadius: BorderRadius.circular(32),
+          borderRadius: BorderRadius.circular(compact ? 20 : 32),
         ),
-        child: Column(
+        child: ResponsiveHelper.scrollOnPhone(context, Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _Header(total: vm.patients.length),
             const SizedBox(height: 14),
+            if (compact) ...[
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: chips,
+              ),
+              if (waiting > 0) ...[
+                const SizedBox(height: 10),
+                _AlertBar(waiting: waiting),
+              ],
+            ] else
             Row(
               children: [
-                PatientFilterChips(
-                  selected: _tab,
-                  onSelected: (tab) => setState(() => _tab = tab),
+                // Scrolls sideways when a tablet window is too narrow.
+                Flexible(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: chips,
+                  ),
                 ),
-                const SizedBox(width: 12),
                 // Takes what room the tabs leave, up to its design width.
-                if (waiting > 0)
+                if (waiting > 0) ...[
+                  const SizedBox(width: 12),
                   Flexible(
                     child: Align(
                       alignment: Alignment.centerRight,
                       child: _AlertBar(waiting: waiting),
                     ),
-                  )
-                else
-                  const Spacer(),
+                  ),
+                ],
               ],
             ),
             const SizedBox(height: 22),
-            Expanded(child: body),
+            ResponsiveHelper.fill(context, body),
           ],
-        ),
+        )),
       ),
     );
   }
@@ -306,19 +326,23 @@ class _Header extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        const Expanded(
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 'Patients',
-                style:
-                    TextStyle(fontSize: 34, color: Colors.black, height: 1.2),
+                style: TextStyle(
+                    fontSize: ResponsiveHelper.isMobile(context) ? 26 : 34,
+                    color: Colors.black,
+                    height: 1.2),
               ),
-              SizedBox(height: 6),
+              const SizedBox(height: 6),
               Text(
                 'Everyone who has booked an appointment with you.',
-                style: TextStyle(fontSize: 17, color: _muted),
+                style: TextStyle(
+                    fontSize: ResponsiveHelper.isMobile(context) ? 14 : 17,
+                    color: _muted),
               ),
             ],
           ),

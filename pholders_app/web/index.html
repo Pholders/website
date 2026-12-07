@@ -20,6 +20,13 @@
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="PHolders connects doctors, pharmacies and patients: prescriptions, appointments and dispensing, securely in one place.">
   <meta name="theme-color" content="#309CA3">
+  <!--
+    Without this a phone lays the page out 980px wide and scales it down
+    until Flutter adds its own viewport tag, so the first frames were drawn
+    for a window a third of the phone's width and overflowed. Flutter swaps
+    this for its own identical tag once it starts.
+  -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">

@@ -8,6 +8,7 @@ import 'package:printing/printing.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../shared/theme/app_colors.dart';
+import '../../../../shared/utils/responsive_helper.dart';
 import '../../../../shared/widgets/app_feedback.dart';
 import '../data/billing_repository.dart';
 import 'pdf_download_stub.dart'
@@ -125,7 +126,8 @@ class _BillingBodyState extends State<_BillingBody> {
     // As the patients page: white round the edge, the pale rounded panel
     // filling the rest, at least as tall as the window.
     return LayoutBuilder(builder: (context, c) {
-      const outer = EdgeInsets.fromLTRB(31, 0, 38, 26);
+      final outer = ResponsiveHelper.pageMargin(context);
+      final compact = ResponsiveHelper.isMobile(context);
       final minPanel = c.hasBoundedHeight ? c.maxHeight - outer.vertical : 0.0;
       return Material(
         color: Colors.white,
@@ -133,25 +135,27 @@ class _BillingBodyState extends State<_BillingBody> {
           padding: outer,
           child: Container(
             constraints: BoxConstraints(minHeight: minPanel < 0 ? 0 : minPanel),
-            padding: const EdgeInsets.fromLTRB(33, 30, 33, 26),
+            padding: ResponsiveHelper.panelPadding(context),
             decoration: BoxDecoration(
               color: _panelBg,
-              borderRadius: BorderRadius.circular(32),
+              borderRadius: BorderRadius.circular(compact ? 20 : 32),
             ),
-            child: _content(),
+            child: _content(compact),
           ),
         ),
       );
     });
   }
 
-  Widget _content() {
+  Widget _content(bool compact) {
     return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            const Text('Billing & Payments', style: TextStyle(fontSize: 30, color: Colors.black)),
-            const Spacer(),
+            Expanded(
+              child: Text('Billing & Payments',
+                  style: TextStyle(fontSize: compact ? 24 : 30, color: Colors.black)),
+            ),
             if (!_loading)
               IconButton(
                 tooltip: 'Refresh',
@@ -172,11 +176,16 @@ class _BillingBodyState extends State<_BillingBody> {
             const SizedBox(height: 32),
             _TransactionsHeader(controller: _searchController),
             const SizedBox(height: 22),
-            const _ColumnHeaders(),
-            const SizedBox(height: 14),
-            _DataRowsBox(
-              transactions: _filtered,
-              searching: _searchController.text.trim().isNotEmpty,
+            ResponsiveHelper.tableOnPhone(
+              context,
+              Column(children: [
+                const _ColumnHeaders(),
+                const SizedBox(height: 14),
+                _DataRowsBox(
+                  transactions: _filtered,
+                  searching: _searchController.text.trim().isNotEmpty,
+                ),
+              ]),
             ),
           ],
         ],
@@ -245,26 +254,32 @@ class _StatBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _EdgedCard(
-      child: Stack(
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: IntrinsicHeight(
-              child: Row(
-                children: [
+    final items = <Widget>[
                   _StatItem(icon: Icons.monetization_on_outlined, iconBg: AppColors.activeTeal.withValues(alpha: 0.12), iconColor: AppColors.activeTeal, label: 'Received', value: formatRand(summary.receivedAmount), sub: 'From paid consultations'),
-                  _vDiv(),
                   _StatItem(icon: Icons.access_time_outlined, iconBg: const Color(0xFFFAEEDA), iconColor: const Color(0xFFBA7517), label: 'Pending Payments', value: formatRand(summary.pendingAmount), sub: 'Not paid yet'),
-                  _vDiv(),
                   _StatItem(icon: Icons.check_circle_outline, iconBg: const Color(0xFFE1F5EE), iconColor: const Color(0xFF1D9E75), label: 'Completed Payments', value: '${summary.receivedCount}', sub: _count(summary.pendingCount, 'pending payment')),
-                  _vDiv(),
                   _StatItem(icon: Icons.cancel_outlined, iconBg: const Color(0xFFF1EFE8), iconColor: const Color(0xFF5F5E5A), label: 'Cancelled or Failed', value: '${summary.cancelledCount + summary.failedCount}', sub: 'Not charged'),
-                ],
-              ),
-            ),
-          ),
-        ],
+    ];
+    // Four across on a desktop; two by two on a phone, where four would each
+    // get about 70px.
+    final Widget grid;
+    if (ResponsiveHelper.isMobile(context)) {
+      grid = Column(children: [
+        IntrinsicHeight(child: Row(children: [items[0], _vDiv(), items[1]])),
+        const Divider(height: 1, color: Color(0xFFD0D5D6), indent: 16, endIndent: 16),
+        IntrinsicHeight(child: Row(children: [items[2], _vDiv(), items[3]])),
+      ]);
+    } else {
+      grid = IntrinsicHeight(
+        child: Row(children: [
+          items[0], _vDiv(), items[1], _vDiv(), items[2], _vDiv(), items[3],
+        ]),
+      );
+    }
+    return _EdgedCard(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: grid,
       ),
     );
   }
@@ -284,9 +299,12 @@ class _StatItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final compact = ResponsiveHelper.isMobile(context);
     return Expanded(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 16, 16, 16),
+        padding: compact
+            ? const EdgeInsets.fromLTRB(14, 14, 10, 14)
+            : const EdgeInsets.fromLTRB(24, 16, 16, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -294,7 +312,7 @@ class _StatItem extends StatelessWidget {
             const SizedBox(height: 10),
             Text(label, style: const TextStyle(fontSize: 12, color: Colors.black)),
             const SizedBox(height: 6),
-            Text(value, style: const TextStyle(fontSize: 28, color: Colors.black)),
+            Text(value, style: TextStyle(fontSize: compact ? 22 : 28, color: Colors.black)),
             const SizedBox(height: 6),
             Text(sub, style: const TextStyle(fontSize: 10, color: AppColors.textMuted)),
           ],
@@ -322,10 +340,9 @@ class _TransactionsHeaderState extends State<_TransactionsHeader> {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Row(children: [
+    // On a phone the search goes under the heading, full width.
+    final compact = ResponsiveHelper.isMobile(context);
+    final heading = Row(mainAxisSize: MainAxisSize.min, children: [
           Container(
             width: 36,
             height: 36,
@@ -334,9 +351,9 @@ class _TransactionsHeaderState extends State<_TransactionsHeader> {
           ),
           const SizedBox(width: 12),
           const Text('Transactions', style: TextStyle(fontSize: 20, color: Colors.black)),
-        ]),
-        SizedBox(
-          width: 280,
+        ]);
+    final search = SizedBox(
+          width: compact ? double.infinity : 280,
           height: 40,
           child: TextField(
             controller: widget.controller,
@@ -359,8 +376,16 @@ class _TransactionsHeaderState extends State<_TransactionsHeader> {
               focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: const BorderSide(color: AppColors.activeTeal, width: 1.5)),
             ),
           ),
-        ),
-      ],
+        );
+    if (compact) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [heading, const SizedBox(height: 12), search],
+      );
+    }
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [heading, search],
     );
   }
 }

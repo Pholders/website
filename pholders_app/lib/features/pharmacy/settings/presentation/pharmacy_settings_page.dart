@@ -18,22 +18,19 @@ class PharmacySettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _bgLight,
-      body: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ── Settings sidebar ──────────────────────────────────────────────
-          SettingsSidebar(
-            selectedItemId: 'linked_services',
-            onMenuItemSelected: (id) => _navigate(context, id),
-          ),
-          // ── Welcome / landing content ─────────────────────────────────────
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: _buildWelcomeCard(context),
-            ),
-          ),
-        ],
+      // On a phone this page is the menu itself.
+      body: SettingsWithMenu(
+        isHome: true,
+        // ── Settings sidebar ──────────────────────────────────────────────
+        menu: SettingsSidebar(
+          selectedItemId: 'linked_services',
+          onMenuItemSelected: (id) => _navigate(context, id),
+        ),
+        // ── Welcome / landing content ─────────────────────────────────────
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: _buildWelcomeCard(context),
+        ),
       ),
     );
   }

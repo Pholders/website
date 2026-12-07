@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/network/api_exception.dart';
+import '../../../../shared/utils/responsive_helper.dart';
 import '../data/inventory_item.dart';
 import '../data/inventory_repository.dart';
 
@@ -216,9 +217,11 @@ class _InventoryBodyState extends State<_InventoryBody> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFE8F8F8),
+      // On a phone the page scrolls as a whole: the header, tiles and
+      // filters alone are taller than its screen.
       body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
+        padding: EdgeInsets.all(ResponsiveHelper.isMobile(context) ? 12 : 20),
+        child: ResponsiveHelper.scrollOnPhone(context, Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildHeader(),
@@ -227,9 +230,9 @@ class _InventoryBodyState extends State<_InventoryBody> {
             const SizedBox(height: 16),
             _buildFilters(),
             const SizedBox(height: 4),
-            Expanded(child: _buildTable()),
+            ResponsiveHelper.fill(context, _buildTable()),
           ],
-        ),
+        )),
       ),
     );
   }
@@ -321,7 +324,9 @@ class _InventoryBodyState extends State<_InventoryBody> {
   }
 
   Widget _buildFilters() {
-    return Row(
+    // On a phone the search goes under the tabs, full width.
+    return StackOnPhone(
+      gap: 10,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(

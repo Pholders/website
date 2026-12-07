@@ -40,11 +40,10 @@ class _LinkedServicesPageState extends State<LinkedServicesPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _bgLight,
-      body: Row(
+      body: SettingsWithMenu(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
           // ── Settings sidebar ──────────────────────────────────────────────
-          SettingsSidebar(
+          menu: SettingsSidebar(
             selectedItemId: _selectedSettingsItem,
             onMenuItemSelected: (id) {
               setState(() => _selectedSettingsItem = id);
@@ -52,8 +51,7 @@ class _LinkedServicesPageState extends State<LinkedServicesPage> {
             },
           ),
           // ── Page content ──────────────────────────────────────────────────
-          Expanded(
-            child: LayoutBuilder(
+          child: LayoutBuilder(
               builder: (context, constraints) {
                 return SingleChildScrollView(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -70,8 +68,6 @@ class _LinkedServicesPageState extends State<LinkedServicesPage> {
                 );
               },
             ),
-          ),
-        ],
       ),
     );
   }

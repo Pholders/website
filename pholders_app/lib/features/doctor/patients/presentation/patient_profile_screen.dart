@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:pholders_app/shared/utils/responsive_helper.dart';
 
 import 'package:pholders_app/features/doctor/patients/presentation/patients_screen.dart'
     show Patient;
@@ -51,7 +52,7 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
             color: Colors.white,
             // The same white margin and rounded panel as the other doctor
             // pages.
-            padding: const EdgeInsets.fromLTRB(31, 0, 38, 26),
+            padding: ResponsiveHelper.pageMargin(context),
             child: Container(
               decoration: BoxDecoration(
                 color: _panelBg,
@@ -60,7 +61,9 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
               child: Column(
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(32, 20, 32, 0),
+                    padding: ResponsiveHelper.isMobile(context)
+                        ? const EdgeInsets.fromLTRB(12, 10, 12, 0)
+                        : const EdgeInsets.fromLTRB(32, 20, 32, 0),
                     child: _buildProfileTabs(),
                   ),
                   Expanded(child: _tabContent()),
@@ -92,7 +95,8 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
             // tab is given the panel's height like the profile tab.
             ? LayoutBuilder(
                 builder: (context, c) => SingleChildScrollView(
-                  padding: const EdgeInsets.all(18),
+                  padding: EdgeInsets.all(
+                      ResponsiveHelper.isMobile(context) ? 8 : 18),
                   child: MedicationScreen(
                     patient: widget.patient,
                     height:
@@ -103,7 +107,9 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
             // The other tabs scroll inside their cards, under fixed headers,
             // so they are given the panel's height.
             : Padding(
-                padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+                padding: ResponsiveHelper.isMobile(context)
+                    ? const EdgeInsets.fromLTRB(8, 12, 8, 8)
+                    : const EdgeInsets.fromLTRB(18, 20, 18, 18),
                 child: switch (_tabIndex) {
                   2 => PrescriptionsScreen(patient: widget.patient),
                   3 => AppointmentsScreen(patient: widget.patient),
@@ -116,26 +122,37 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
 
   // ── Top bar ──────────────────────────────────────────────────────────────────
   Widget _buildTopBar() {
+    final compact = ResponsiveHelper.isMobile(context);
     return Container(
       color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(31, 10, 24, 16),
+      padding: compact
+          ? const EdgeInsets.fromLTRB(12, 4, 12, 10)
+          : const EdgeInsets.fromLTRB(31, 10, 24, 16),
       child: Row(
         children: [
-          GestureDetector(
-            onTap: widget.onBack,
-            child: Row(
-              children: [
-                const Icon(Icons.arrow_back_rounded,
-                    color: _darkTeal, size: 30),
-                const SizedBox(width: 16),
-                Text(
-                  widget.patient.name,
-                  style: const TextStyle(
-                    fontSize: 24,
-                    color: Colors.black,
+          // A long name ends in an ellipsis rather than running off the edge.
+          Flexible(
+            child: GestureDetector(
+              onTap: widget.onBack,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.arrow_back_rounded,
+                      color: _darkTeal, size: 30),
+                  SizedBox(width: compact ? 10 : 16),
+                  Flexible(
+                    child: Text(
+                      widget.patient.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: compact ? 20 : 24,
+                        color: Colors.black,
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           // A search box that searched nothing used to fill the rest of

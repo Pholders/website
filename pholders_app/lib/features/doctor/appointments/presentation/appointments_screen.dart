@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_redux/flutter_redux.dart';
+import 'package:pholders_app/shared/utils/responsive_helper.dart';
 
 import 'package:pholders_app/app/app_state.dart';
 import 'package:pholders_app/core/di/service_locator.dart';
@@ -220,11 +221,13 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
           ? 'Planned Treatments'
           : 'Planned Treatments (${_meds!.length})',
     ];
-    return Row(
+    // On a phone the tabs sit closer and scroll sideways.
+    final compact = ResponsiveHelper.isMobile(context);
+    final row = Row(
       children: [
         for (var i = 0; i < labels.length; i++)
           Padding(
-            padding: const EdgeInsets.only(right: 40),
+            padding: EdgeInsets.only(right: compact ? 20 : 40),
             child: InkWell(
               onTap: () => _openTab(i, vm),
               child: Column(
@@ -254,6 +257,9 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
           ),
       ],
     );
+    return compact
+        ? SingleChildScrollView(scrollDirection: Axis.horizontal, child: row)
+        : row;
   }
 
   // ─── Date bar ──────────────────────────────────────────────────────────────
@@ -275,8 +281,10 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
 
   Widget _dateBar() {
     final d = _day ?? _dayOf(_now);
-    return Row(
-      children: [
+    // On a phone the period and its arrows take one row, the Day / Week /
+    // Month toggle and the date chip the next.
+    final compact = ResponsiveHelper.isMobile(context);
+    final arrowsAndLabel = <Widget>[
         IconButton(
           tooltip: 'Previous',
           visualDensity: VisualDensity.compact,
@@ -294,11 +302,12 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
           child: Text(
             _periodLabel(d),
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 18, color: _label),
+            style: TextStyle(fontSize: compact ? 16 : 18, color: _label),
           ),
         ),
-        // Day / Week / Month.
-        Container(
+    ];
+    // Day / Week / Month.
+    final toggle = Container(
           padding: const EdgeInsets.all(2),
           decoration: BoxDecoration(
             color: Colors.white,
@@ -319,8 +328,8 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                   borderRadius: BorderRadius.circular(16),
                   onTap: () => setState(() => _span = span),
                   child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
+                    padding: EdgeInsets.symmetric(
+                        horizontal: compact ? 12 : 18, vertical: 7),
                     decoration: BoxDecoration(
                       color: _span == span ? _darkTeal : Colors.transparent,
                       borderRadius: BorderRadius.circular(16),
@@ -340,10 +349,9 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                 ),
             ],
           ),
-        ),
-        const SizedBox(width: 14),
-        // The day being shown; opens a calendar to choose another.
-        Tooltip(
+        );
+    // The day being shown; opens a calendar to choose another.
+    final dateChip = Tooltip(
           message: 'Choose a date',
           child: InkWell(
             borderRadius: BorderRadius.circular(18),
@@ -373,7 +381,23 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
               ),
             ),
           ),
-        ),
+        );
+    if (compact) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: arrowsAndLabel),
+          const SizedBox(height: 8),
+          Row(children: [toggle, const SizedBox(width: 10), dateChip]),
+        ],
+      );
+    }
+    return Row(
+      children: [
+        ...arrowsAndLabel,
+        toggle,
+        const SizedBox(width: 14),
+        dateChip,
       ],
     );
   }

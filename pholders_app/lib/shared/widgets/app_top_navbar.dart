@@ -56,13 +56,32 @@ class AppTopNavbar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final pageName = _getPageName(context);
     final isPharmacy = role == AppConstants.rolePharmacy;
+    // On a phone the bar is one tight row: menu, title, bell. The Figma
+    // spacing and the 410px search pill ran 250-480px off the right edge.
+    final compact = MediaQuery.sizeOf(context).width < AppTheme.mobileBreakpoint;
+    final query = !isPharmacy && _searchesPatients(context)
+        ? DoctorSearchScope.maybeOf(context)
+        : null;
+
+    final title = Text(
+      pageName,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: compact ? 18 : 21,
+        fontWeight: FontWeight.w500,
+        color: Colors.black,
+      ),
+    );
 
     return Container(
-      height: height,
+      height: compact ? 64 : height,
       decoration: const BoxDecoration(
         color: AppTheme.surface,
       ),
-      padding: const EdgeInsets.only(left: 32, right: 38),
+      padding: compact
+          ? const EdgeInsets.only(left: 4, right: 8)
+          : const EdgeInsets.only(left: 32, right: 38),
       child: Row(
         children: [
           // Hamburger (mobile only)
@@ -72,68 +91,69 @@ class AppTopNavbar extends StatelessWidget implements PreferredSizeWidget {
               onPressed: onMenuTap,
               tooltip: 'Open menu',
             ),
-            const SizedBox(width: 8),
+            SizedBox(width: compact ? 4 : 8),
           ],
 
-          // Breadcrumb
-          const Text(
-            'Pholders',
-            style: TextStyle(fontSize: 17, color: Color(0xFF8A8A8A)),
-          ),
-          const SizedBox(width: 4),
-          const Icon(Icons.chevron_right, size: 20, color: Color(0xFF8A8A8A)),
-          const SizedBox(width: 6),
-          Text(
-            pageName,
-            style: const TextStyle(
-              fontSize: 21,
-              fontWeight: FontWeight.w500,
-              color: Colors.black,
+          if (compact) ...[
+            // The doctor's search filters the table below it, so on a phone it
+            // takes the title's place rather than being dropped.
+            if (query != null)
+              Expanded(child: _DoctorSearchField(query: query, compact: true))
+            else
+              Expanded(child: title),
+            const SizedBox(width: 4),
+          ] else ...[
+            // Breadcrumb
+            const Text(
+              'Pholders',
+              style: TextStyle(fontSize: 17, color: Color(0xFF8A8A8A)),
             ),
-          ),
+            const SizedBox(width: 4),
+            const Icon(Icons.chevron_right, size: 20, color: Color(0xFF8A8A8A)),
+            const SizedBox(width: 6),
+            Flexible(child: title),
 
-          const Spacer(),
+            const Spacer(),
 
-          // A search box that searched nothing: it was drawn as text, not a
-          // field. Doctors search on the pages that have something to search
-          // (Patients, Appointments, Prescriptions, Billing), so it is gone
-          // for them. The pharmacy side is left as it was.
-          if (isPharmacy) Container(
-            width: 300,
-            height: 40,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: const Color(0xFFE5E7EB)),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.search, size: 18, color: AppTheme.textSecondary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    _getSearchHint(),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppTheme.textSecondary,
+            // A search box that searched nothing: it was drawn as text, not a
+            // field. Doctors search on the pages that have something to search
+            // (Patients, Appointments, Prescriptions, Billing), so it is gone
+            // for them. The pharmacy side is left as it was.
+            if (isPharmacy) Container(
+              width: 300,
+              height: 40,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: const Color(0xFFE5E7EB)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.search, size: 18, color: AppTheme.textSecondary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _getSearchHint(),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.textSecondary,
+                      ),
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
 
-          // The doctor's search, on the two pages that read it: the dashboard
-          // and the Patients list, where it filters the patients table. Shown
-          // only inside a shell that shares the query with the page, so it
-          // always searches something.
-          if (!isPharmacy && _searchesPatients(context))
-            if (DoctorSearchScope.maybeOf(context) case final query?)
-              _DoctorSearchField(query: query),
+            // The doctor's search, on the two pages that read it: the dashboard
+            // and the Patients list, where it filters the patients table. Shown
+            // only inside a shell that shares the query with the page, so it
+            // always searches something.
+            if (query != null) _DoctorSearchField(query: query),
+          ],
 
-          const SizedBox(width: 26),
+          if (!compact) const SizedBox(width: 26),
 
           // Notification bell
           InkWell(
@@ -166,9 +186,12 @@ class AppTopNavbar extends StatelessWidget implements PreferredSizeWidget {
 
 /// The pale teal search pill from the design, a real text field.
 class _DoctorSearchField extends StatefulWidget {
-  const _DoctorSearchField({required this.query});
+  const _DoctorSearchField({required this.query, this.compact = false});
 
   final ValueNotifier<String> query;
+
+  /// On a phone: fills the space it is given, with a shorter hint.
+  final bool compact;
 
   @override
   State<_DoctorSearchField> createState() => _DoctorSearchFieldState();
@@ -201,7 +224,7 @@ class _DoctorSearchFieldState extends State<_DoctorSearchField> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 410,
+      width: widget.compact ? null : 410,
       height: 41,
       padding: const EdgeInsets.only(left: 14, right: 6),
       decoration: BoxDecoration(
@@ -217,9 +240,12 @@ class _DoctorSearchFieldState extends State<_DoctorSearchField> {
               controller: _controller,
               onChanged: (v) => widget.query.value = v,
               style: const TextStyle(fontSize: 15),
-              decoration: const InputDecoration(
-                hintText: 'Search for patient name, ID, or visit reason...',
-                hintStyle: TextStyle(fontSize: 15, color: Color(0xFFA3B1B3)),
+              decoration: InputDecoration(
+                hintText: widget.compact
+                    ? 'Search patients...'
+                    : 'Search for patient name, ID, or visit reason...',
+                hintStyle:
+                    const TextStyle(fontSize: 15, color: Color(0xFFA3B1B3)),
                 border: InputBorder.none,
                 isDense: true,
                 contentPadding: EdgeInsets.zero,
