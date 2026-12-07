@@ -48,6 +48,13 @@ PharmacyOrdersState pharmacyOrdersReducer(
     );
   }
 
+  if (action is RecordClaimAction) {
+    return state.copyWith(
+      busyIds: {...state.busyIds, action.orderId},
+      clearError: true,
+    );
+  }
+
   if (action is OrderActionFailedAction) {
     return state.copyWith(
       busyIds: {...state.busyIds}..remove(action.orderId),

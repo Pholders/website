@@ -232,7 +232,9 @@ Future<GoRouter> _boot(WidgetTester tester, String? role) async {
       ...createPrescriptionsMiddleware(
           repository: sl<PrescriptionsRepository>()),
       ...createReviewsMiddleware(repository: sl<ReviewsRepository>()),
-      ...createDispensingMiddleware(repository: sl<DispensingRepository>()),
+      ...createDispensingMiddleware(
+          repository: sl<DispensingRepository>(),
+          orders: sl<OrdersRepository>()),
       ...createPharmacyOrdersMiddleware(repository: sl<OrdersRepository>()),
     ],
   );

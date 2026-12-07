@@ -63,6 +63,7 @@ class PharmacyOrder extends Equatable {
   const PharmacyOrder({
     required this.id,
     required this.status,
+    this.prescriptionId,
     this.prescriptionNumber,
     this.patientName,
     this.patientPhone,
@@ -73,19 +74,26 @@ class PharmacyOrder extends Equatable {
     this.pharmacyNotes,
     this.rejectionReason,
     this.createdAt,
+    this.updatedAt,
   });
 
   factory PharmacyOrder.fromJson(Map<String, dynamic> json) {
     final first = _str(json['patient_first_name']);
     final last = _str(json['patient_last_name']);
-    final name = [first, last].whereType<String>().join(' ').trim();
+    final joined = [first, last].whereType<String>().join(' ').trim();
+    // `GET /orders/:id` nests these instead of the queue's flat columns.
+    final patient = json['patient'] is Map ? json['patient'] as Map : const {};
+    final rx = json['prescription'] is Map ? json['prescription'] as Map : const {};
+    final name = joined.isNotEmpty ? joined : (_str(patient['name']) ?? '');
 
     return PharmacyOrder(
       id: _int(json['id']) ?? 0,
-      status: _statusFrom(_str(json['status'])),
-      prescriptionNumber: _str(json['prescription_number']),
+      status: statusFrom(_str(json['status'])),
+      prescriptionId: _int(json['prescription_id']),
+      prescriptionNumber: _str(json['prescription_number']) ??
+          _str(rx['prescription_number']),
       patientName: name.isEmpty ? null : name,
-      patientPhone: _str(json['patient_phone']),
+      patientPhone: _str(json['patient_phone']) ?? _str(patient['phone']),
       paymentType: _str(json['payment_type']),
       fulfillmentType: _str(json['fulfillment_type']),
       totalAmount: _double(json['total_amount']),
@@ -93,19 +101,25 @@ class PharmacyOrder extends Equatable {
       pharmacyNotes: _str(json['pharmacy_notes']),
       rejectionReason: _str(json['rejection_reason']),
       createdAt: DateTime.tryParse(_str(json['created_at']) ?? ''),
+      updatedAt: DateTime.tryParse(_str(json['updated_at']) ?? ''),
     );
   }
 
   final int id;
   final OrderStatus status;
+
+  /// The prescription this order fills. Marking the order collected is what
+  /// dispenses it, so the dispensing queue uses this to find its order.
+  final int? prescriptionId;
+
   final String? prescriptionNumber;
   final String? patientName;
   final String? patientPhone;
 
-  /// 'self' or 'medical_aid'.
+  /// 'cash' or 'medical_aid'.
   final String? paymentType;
 
-  /// 'pickup' or 'delivery'.
+  /// Only 'pickup' for now.
   final String? fulfillmentType;
 
   final double? totalAmount;
@@ -113,6 +127,7 @@ class PharmacyOrder extends Equatable {
   final String? pharmacyNotes;
   final String? rejectionReason;
   final DateTime? createdAt;
+  final DateTime? updatedAt;
 
   /// "#10234", the reference a pharmacy reads out.
   String get reference => '#$id';
@@ -130,11 +145,24 @@ class PharmacyOrder extends Equatable {
   bool get isMedicalAid => paymentType == 'medical_aid';
   bool get isDelivery => fulfillmentType == 'delivery';
 
+  /// True while this order is still being filled, so its prescription must
+  /// go through the order rather than be dispensed directly.
+  bool get isOpen => !status.isTerminal && status != OrderStatus.unknown;
+
+  /// A medical aid order cannot be prepared until the claim outcome is
+  /// recorded: the backend refuses with `CLAIM_REQUIRED`.
+  bool get needsClaim =>
+      isMedicalAid &&
+      (status == OrderStatus.accepted || status == OrderStatus.awaitingClaim);
+
   /// The next status the pharmacy would move this to, or null when the order
-  /// is finished or waiting on somebody else.
+  /// is finished or waiting on a claim to be recorded.
   OrderStatus? get nextStatus => switch (status) {
+        OrderStatus.accepted when isMedicalAid => null,
         OrderStatus.accepted => OrderStatus.preparing,
         OrderStatus.claimApproved => OrderStatus.preparing,
+        // A rejected claim does not end the order: the patient can still pay.
+        OrderStatus.claimRejected => OrderStatus.preparing,
         OrderStatus.preparing => OrderStatus.ready,
         OrderStatus.ready => OrderStatus.pickedUp,
         _ => null,
@@ -143,7 +171,7 @@ class PharmacyOrder extends Equatable {
   @override
   List<Object?> get props => [id, status, totalAmount, patientResponsibility];
 
-  static OrderStatus _statusFrom(String? raw) => switch (raw) {
+  static OrderStatus statusFrom(String? raw) => switch (raw) {
         'pending' => OrderStatus.pending,
         'accepted' => OrderStatus.accepted,
         'awaiting_claim' => OrderStatus.awaitingClaim,

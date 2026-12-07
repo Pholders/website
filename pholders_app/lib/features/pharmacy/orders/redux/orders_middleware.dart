@@ -53,6 +53,15 @@ List<Middleware<AppState>> createPharmacyOrdersMiddleware({
     } else if (action is SetOrderStatusAction) {
       run(store, action.orderId,
           () => repository.setStatus(action.orderId, status: action.status));
+    } else if (action is RecordClaimAction) {
+      run(store, action.orderId, () => repository.recordClaim(
+            action.orderId,
+            outcome: action.outcome,
+            amountClaimed: action.amountClaimed,
+            amountPaid: action.amountPaid,
+            claimNumber: action.claimNumber,
+            rejectionReason: action.rejectionReason,
+          ));
     }
   }
 

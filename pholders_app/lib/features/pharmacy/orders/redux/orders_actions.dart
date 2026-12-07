@@ -1,4 +1,7 @@
 import '../data/models/pharmacy_order.dart';
+import '../data/orders_repository.dart' show ClaimOutcome;
+
+export '../data/orders_repository.dart' show ClaimOutcome;
 
 /// Dispatched when the orders page opens or is refreshed.
 class LoadPharmacyOrdersAction {
@@ -21,12 +24,30 @@ class PharmacyOrdersFailedAction {
 class AcceptOrderAction {
   const AcceptOrderAction({
     required this.orderId,
-    this.totalAmount,
+    required this.totalAmount,
     this.patientResponsibility,
   });
   final int orderId;
-  final double? totalAmount;
+  final double totalAmount;
   final double? patientResponsibility;
+}
+
+/// Dispatched when the pharmacy records a medical aid's decision.
+class RecordClaimAction {
+  const RecordClaimAction({
+    required this.orderId,
+    required this.outcome,
+    required this.amountClaimed,
+    this.amountPaid,
+    this.claimNumber,
+    this.rejectionReason,
+  });
+  final int orderId;
+  final ClaimOutcome outcome;
+  final double amountClaimed;
+  final double? amountPaid;
+  final String? claimNumber;
+  final String? rejectionReason;
 }
 
 /// Dispatched when the pharmacy declines one.

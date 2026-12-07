@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 
+import '../../orders/data/models/pharmacy_order.dart';
 import '../data/models/claimed_prescription.dart';
 
 /// The pharmacy dispensing slice of the Redux store.
@@ -11,6 +12,8 @@ class DispensingState extends Equatable {
     this.hasLoadedOnce = false,
     this.errorMessage,
     this.busyIds = const {},
+    this.openOrders = const {},
+    this.ordersChecked = false,
   });
 
   factory DispensingState.initial() => const DispensingState();
@@ -32,6 +35,18 @@ class DispensingState extends Equatable {
   /// Prescriptions with a dispense call in flight.
   final Set<int> busyIds;
 
+  /// Orders still being filled, by prescription id. A script with one is
+  /// filled through the Orders page, where marking it collected dispenses it
+  /// and tells the patient at each step. Dispensing it here directly would
+  /// skip those messages and leave the order stuck.
+  final Map<int, PharmacyOrder> openOrders;
+
+  /// Whether [openOrders] could be read at all.
+  final bool ordersChecked;
+
+  /// The open order for [prescriptionId], if there is one.
+  PharmacyOrder? orderFor(int prescriptionId) => openOrders[prescriptionId];
+
   DispensingState copyWith({
     List<ClaimedPrescription>? awaiting,
     List<ClaimedPrescription>? dispensed,
@@ -39,6 +54,8 @@ class DispensingState extends Equatable {
     bool? hasLoadedOnce,
     String? errorMessage,
     Set<int>? busyIds,
+    Map<int, PharmacyOrder>? openOrders,
+    bool? ordersChecked,
     bool clearError = false,
   }) {
     return DispensingState(
@@ -48,10 +65,21 @@ class DispensingState extends Equatable {
       hasLoadedOnce: hasLoadedOnce ?? this.hasLoadedOnce,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       busyIds: busyIds ?? this.busyIds,
+      openOrders: openOrders ?? this.openOrders,
+      ordersChecked: ordersChecked ?? this.ordersChecked,
     );
   }
 
   @override
   List<Object?> get props =>
-      [awaiting, dispensed, isLoading, hasLoadedOnce, errorMessage, busyIds];
+      [
+        awaiting,
+        dispensed,
+        isLoading,
+        hasLoadedOnce,
+        errorMessage,
+        busyIds,
+        openOrders,
+        ordersChecked,
+      ];
 }

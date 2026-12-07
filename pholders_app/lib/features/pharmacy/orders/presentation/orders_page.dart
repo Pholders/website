@@ -6,6 +6,7 @@ import 'package:redux/redux.dart';
 import '../../../../app/app_state.dart';
 import '../data/models/pharmacy_order.dart';
 import '../redux/orders_actions.dart';
+import 'order_actions.dart';
 
 class OrdersPage extends StatefulWidget {
   const OrdersPage({super.key});
@@ -259,7 +260,7 @@ class _OrdersPageState extends State<OrdersPage> {
                 label: order.status.label,
               ),
             ),
-            Expanded(flex: 3, child: _buildAction(vm, order, busy)),
+            Expanded(flex: 3, child: OrderActionButtons(order: order, busy: busy)),
           ],
         ),
       ),
@@ -271,119 +272,6 @@ class _OrdersPageState extends State<OrdersPage> {
     if (status == OrderStatus.ready) return _readyGreen;
     if (status.isTerminal) return _doneGrey;
     return _processingBlue;
-  }
-
-  Widget _buildAction(_OrdersViewModel vm, PharmacyOrder order, bool busy) {
-    if (busy) return const _ActionPill(label: 'Working...', enabled: false);
-    if (order.status == OrderStatus.pending) {
-      return Wrap(
-        spacing: 6,
-        children: [
-          _ActionPill(label: 'Accept', onTap: () => _confirmAccept(vm, order)),
-          _ActionPill(
-            label: 'Decline',
-            danger: true,
-            onTap: () => _confirmReject(vm, order),
-          ),
-        ],
-      );
-    }
-    final next = order.nextStatus;
-    if (next == null) {
-      return Text(
-        order.status == OrderStatus.awaitingClaim
-            ? 'Awaiting the medical aid'
-            : 'No action',
-        style: const TextStyle(fontSize: 12, color: _textMuted),
-      );
-    }
-    return _ActionPill(
-      label: switch (next) {
-        OrderStatus.preparing => 'Start preparing',
-        OrderStatus.ready => 'Mark ready',
-        OrderStatus.pickedUp => 'Collected',
-        _ => next.label,
-      },
-      onTap: () => vm.onSetStatus(order.id, next),
-    );
-  }
-
-  Future<void> _confirmAccept(
-    _OrdersViewModel vm,
-    PharmacyOrder order,
-  ) async {
-    final controller = TextEditingController();
-    final value = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Accept this order?'),
-        content: TextField(
-          controller: controller,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(
-            labelText: 'Total (optional)',
-            prefixText: 'R ',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text.trim()),
-            child: const Text('Accept'),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (value == null) return;
-    final total = value.isEmpty ? null : double.tryParse(value);
-    if (value.isNotEmpty && total == null) {
-      _showMessage('Enter a valid total amount.');
-      return;
-    }
-    vm.onAccept(order.id, total);
-  }
-
-  Future<void> _confirmReject(
-    _OrdersViewModel vm,
-    PharmacyOrder order,
-  ) async {
-    final controller = TextEditingController();
-    final reason = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Decline this order?'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(labelText: 'Reason'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text.trim()),
-            child: const Text('Decline'),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (reason == null) return;
-    if (reason.isEmpty) {
-      _showMessage('Enter a reason for declining the order.');
-      return;
-    }
-    vm.onReject(order.id, reason);
-  }
-
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 }
 
@@ -427,60 +315,12 @@ class _StatusDot extends StatelessWidget {
       );
 }
 
-class _ActionPill extends StatelessWidget {
-  const _ActionPill({
-    required this.label,
-    this.onTap,
-    this.danger = false,
-    this.enabled = true,
-  });
-  final String label;
-  final VoidCallback? onTap;
-  final bool danger;
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context) {
-    final active = enabled && onTap != null;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        decoration: BoxDecoration(
-          color: !active
-              ? const Color(0xFFE5E7EB)
-              : danger
-                  ? const Color(0xFFFEE2E2)
-                  : const Color(0xFF6DD0D8),
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: !active
-                ? const Color(0xFF6B7280)
-                : danger
-                    ? const Color(0xFFB91C1C)
-                    : Colors.white,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _OrdersViewModel {
   const _OrdersViewModel({
     required this.orders,
     required this.isLoading,
     required this.hasLoadedOnce,
     required this.busyIds,
-    required this.onAccept,
-    required this.onReject,
-    required this.onSetStatus,
     required this.onRefresh,
     this.errorMessage,
   });
@@ -493,13 +333,6 @@ class _OrdersViewModel {
       hasLoadedOnce: state.hasLoadedOnce,
       busyIds: state.busyIds,
       errorMessage: state.errorMessage,
-      onAccept: (id, total) => store.dispatch(
-        AcceptOrderAction(orderId: id, totalAmount: total),
-      ),
-      onReject: (id, reason) =>
-          store.dispatch(RejectOrderAction(orderId: id, reason: reason)),
-      onSetStatus: (id, status) =>
-          store.dispatch(SetOrderStatusAction(orderId: id, status: status)),
       onRefresh: () => store.dispatch(const LoadPharmacyOrdersAction()),
     );
   }
@@ -509,8 +342,5 @@ class _OrdersViewModel {
   final bool hasLoadedOnce;
   final Set<int> busyIds;
   final String? errorMessage;
-  final void Function(int orderId, double? totalAmount) onAccept;
-  final void Function(int orderId, String reason) onReject;
-  final void Function(int orderId, OrderStatus status) onSetStatus;
   final VoidCallback onRefresh;
 }
