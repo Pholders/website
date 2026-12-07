@@ -1,3 +1,4 @@
+import '../../orders/data/models/pharmacy_order.dart';
 import '../data/models/claimed_prescription.dart';
 
 /// Dispatched when the dispensing queue opens or is refreshed.
@@ -10,10 +11,19 @@ class DispensingQueueLoadedAction {
   const DispensingQueueLoadedAction({
     required this.awaiting,
     required this.dispensed,
+    this.openOrders = const {},
+    this.ordersChecked = true,
   });
 
   final List<ClaimedPrescription> awaiting;
   final List<ClaimedPrescription> dispensed;
+
+  /// Orders still being filled, by the prescription they fill.
+  final Map<int, PharmacyOrder> openOrders;
+
+  /// False when the order queue could not be read, so the page cannot tell
+  /// whether a script has an order.
+  final bool ordersChecked;
 }
 
 /// Dispatched when the queue cannot be loaded.

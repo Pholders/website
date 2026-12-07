@@ -1,16 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_redux/flutter_redux.dart';
+import 'package:go_router/go_router.dart';
 import 'package:redux/redux.dart';
 
 import '../../../../app/app_state.dart';
+import '../../../../core/routing/app_routes.dart';
+import '../../orders/data/models/pharmacy_order.dart';
 import '../data/models/claimed_prescription.dart';
 import '../redux/dispensing_actions.dart';
 
 /// Dispensing Queue — scripts patients have sent to this pharmacy.
 ///
 /// A prescription arrives here when the patient claims it, and leaves when it
-/// is dispensed. Those are the only two states the backend keeps, so the
-/// filters are Awaiting and Dispensed rather than a longer pipeline.
+/// is dispensed.
+///
+/// Claiming also opens an order, and a script with an open order is filled
+/// on the Orders page: accept, prepare, ready, collected. Each step tells the
+/// patient, and "collected" is what dispenses it. So those rows show the
+/// order's progress and link there, and the direct Dispense button is kept
+/// for scripts with no open order.
 class DispensingQueuePage extends StatefulWidget {
   const DispensingQueuePage({super.key});
 
@@ -241,6 +249,7 @@ class _DispensingQueuePageState extends State<DispensingQueuePage> {
   Widget _buildRow(_QueueViewModel vm, _Row row) {
     final item = row.prescription;
     final isBusy = vm.busyIds.contains(item.id);
+    final order = row.dispensed ? null : vm.orderFor(item.id);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
@@ -284,13 +293,19 @@ class _DispensingQueuePageState extends State<DispensingQueuePage> {
                   style: const TextStyle(fontSize: 13, color: _textMuted))),
           Expanded(
               flex: 2,
-              child:
-                  _StatusDot(status: row.dispensed ? 'Dispensed' : 'Awaiting')),
+              child: _StatusDot(
+                status: row.dispensed
+                    ? 'Dispensed'
+                    : (order != null ? 'Order' : 'Awaiting'),
+                label: order != null ? 'Order: ${order.status.label}' : null,
+              )),
           Expanded(
             flex: 2,
             child: row.dispensed
                 ? const Text('—',
                     style: TextStyle(fontSize: 13, color: _textMuted))
+                : order != null
+                ? _OpenOrderButton(order: order)
                 : InkWell(
                     onTap: isBusy ? null : () => _confirmDispense(vm, item),
                     borderRadius: BorderRadius.circular(25),
@@ -370,6 +385,14 @@ class _DispensingQueuePageState extends State<DispensingQueuePage> {
             const Text(
                 'This marks the script as collected and cannot be undone.',
                 style: TextStyle(fontSize: 12, color: _textMuted)),
+            if (!vm.ordersChecked) ...[
+              const SizedBox(height: 10),
+              const Text(
+                'Orders could not be checked just now. If this script has an order, '
+                'complete it on the Orders page instead so the patient is kept informed.',
+                style: TextStyle(fontSize: 12, color: Color(0xFFB45309)),
+              ),
+            ],
           ],
         ),
         actions: [
@@ -394,14 +417,50 @@ class _DispensingQueuePageState extends State<DispensingQueuePage> {
   }
 }
 
+/// Sends a script with an open order to the Orders page, where it is filled.
+class _OpenOrderButton extends StatelessWidget {
+  const _OpenOrderButton({required this.order});
+  final PharmacyOrder order;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Fill this on the Orders page so the patient is told at each step',
+      child: InkWell(
+        onTap: () => context.go(AppRoutes.pharmacyOrders),
+        borderRadius: BorderRadius.circular(25),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(25),
+            border: Border.all(color: const Color(0xFF6DD0D8)),
+          ),
+          child: Text('Order ${order.reference}',
+              style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF309CA3)),
+              overflow: TextOverflow.ellipsis),
+        ),
+      ),
+    );
+  }
+}
+
 class _StatusDot extends StatelessWidget {
-  const _StatusDot({required this.status});
+  const _StatusDot({required this.status, this.label});
   final String status;
+
+  /// Text shown instead of [status], which still picks the colour.
+  final String? label;
 
   Color get _color {
     switch (status) {
       case 'Awaiting':
         return const Color(0xFFF97316);
+      case 'Order':
+        return const Color(0xFF3B82F6);
       case 'Dispensed':
         return const Color(0xFF34D399);
       default:
@@ -418,7 +477,7 @@ class _StatusDot extends StatelessWidget {
           decoration: BoxDecoration(shape: BoxShape.circle, color: _color)),
       const SizedBox(width: 6),
       Flexible(
-          child: Text(status,
+          child: Text(label ?? status,
               style: TextStyle(fontSize: 12, color: _color),
               overflow: TextOverflow.ellipsis)),
     ]);
@@ -441,6 +500,8 @@ class _QueueViewModel {
     required this.busyIds,
     required this.onDispense,
     required this.onRefresh,
+    required this.openOrders,
+    required this.ordersChecked,
     this.errorMessage,
   });
 
@@ -453,6 +514,8 @@ class _QueueViewModel {
       hasLoadedOnce: state.hasLoadedOnce,
       busyIds: state.busyIds,
       errorMessage: state.errorMessage,
+      openOrders: state.openOrders,
+      ordersChecked: state.ordersChecked,
       onDispense: (id) =>
           store.dispatch(DispensePrescriptionAction(prescriptionId: id)),
       onRefresh: () => store.dispatch(const LoadDispensingQueueAction()),
@@ -467,4 +530,8 @@ class _QueueViewModel {
   final String? errorMessage;
   final void Function(int prescriptionId) onDispense;
   final VoidCallback onRefresh;
+  final Map<int, PharmacyOrder> openOrders;
+  final bool ordersChecked;
+
+  PharmacyOrder? orderFor(int prescriptionId) => openOrders[prescriptionId];
 }

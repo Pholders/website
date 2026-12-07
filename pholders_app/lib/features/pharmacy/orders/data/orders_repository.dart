@@ -25,20 +25,20 @@ class OrdersRepository {
         .toList();
   }
 
-  /// Takes the order on, optionally quoting it.
+  /// Takes the order on and quotes it.
   ///
-  /// A medical aid order can be accepted without a price: the claim decides
-  /// what the patient owes.
+  /// The backend refuses an accept without `total_amount`, medical aid
+  /// orders included, so the price is required here too.
   Future<void> accept(
     int orderId, {
-    double? totalAmount,
+    required double totalAmount,
     double? patientResponsibility,
     String? notes,
   }) async {
     await _api.patch(
       '/orders/$orderId/accept',
       body: {
-        if (totalAmount != null) 'total_amount': totalAmount,
+        'total_amount': totalAmount,
         if (patientResponsibility != null)
           'patient_responsibility': patientResponsibility,
         if (notes != null && notes.isNotEmpty) 'notes': notes,
@@ -66,4 +66,34 @@ class OrdersRepository {
       },
     );
   }
+
+  /// Records what the medical aid decided on a medical aid order.
+  ///
+  /// The backend moves an accepted order to `awaiting_claim` first, then to
+  /// `claim_rejected` when [outcome] is [ClaimOutcome.rejected] and to
+  /// `claim_approved` otherwise. Any unpaid gap becomes the patient's share.
+  Future<void> recordClaim(
+    int orderId, {
+    required ClaimOutcome outcome,
+    required double amountClaimed,
+    double? amountPaid,
+    String? claimNumber,
+    String? rejectionReason,
+  }) async {
+    await _api.post(
+      '/orders/$orderId/claim',
+      body: {
+        'status': outcome.name,
+        'amount_claimed': amountClaimed,
+        if (amountPaid != null) 'amount_paid': amountPaid,
+        if (claimNumber != null && claimNumber.isNotEmpty)
+          'claim_number': claimNumber,
+        if (rejectionReason != null && rejectionReason.isNotEmpty)
+          'rejection_reason': rejectionReason,
+      },
+    );
+  }
 }
+
+/// The medical aid's answer to a claim, in the backend's spelling.
+enum ClaimOutcome { approved, partial, paid, rejected }

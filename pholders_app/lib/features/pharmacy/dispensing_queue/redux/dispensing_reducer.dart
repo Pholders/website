@@ -11,6 +11,9 @@ DispensingState dispensingReducer(DispensingState state, dynamic action) {
     return state.copyWith(
       awaiting: action.awaiting,
       dispensed: action.dispensed,
+      openOrders: action.openOrders,
+      ordersChecked: action.ordersChecked,
+      busyIds: const {},
       isLoading: false,
       hasLoadedOnce: true,
     );

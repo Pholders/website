@@ -6,6 +6,16 @@ import 'package:pholders_app/app/app_state.dart';
 import 'package:pholders_app/core/auth/auth_actions.dart';
 import 'package:pholders_app/features/pharmacy/dispensing_queue/data/models/claimed_prescription.dart';
 import 'package:pholders_app/features/pharmacy/dispensing_queue/redux/dispensing_actions.dart';
+import 'package:pholders_app/features/pharmacy/dispensing_queue/redux/dispensing_middleware.dart';
+import 'package:pholders_app/features/pharmacy/orders/data/models/pharmacy_order.dart';
+
+PharmacyOrder _order(int id, int? prescriptionId, String status) =>
+    PharmacyOrder.fromJson({
+      'id': id,
+      'prescription_id': prescriptionId,
+      'status': status,
+      'payment_type': 'cash',
+    });
 
 /// The shape `GET /prescriptions/pharmacy/claimed` returns.
 Map<String, dynamic> _claimed(Map<String, dynamic> extra) => {
@@ -53,6 +63,29 @@ void main() {
     });
   });
 
+  group('open orders', () {
+    test('a script with an unfinished order is found by its prescription', () {
+      final open = openOrdersByPrescription([
+        _order(20, 8, 'pending'),
+        _order(21, 9, 'ready'),
+      ]);
+
+      expect(open.keys, {8, 9});
+      expect(open[8]!.id, 20);
+    });
+
+    test('finished, cancelled and rejected orders do not block a dispense', () {
+      final open = openOrdersByPrescription([
+        _order(20, 8, 'picked_up'),
+        _order(21, 9, 'cancelled'),
+        _order(22, 10, 'rejected'),
+        _order(23, null, 'pending'),
+      ]);
+
+      expect(open, isEmpty);
+    });
+  });
+
   group('dispensing queue state', () {
     Store<AppState> store() =>
         Store<AppState>(appReducer, initialState: AppState.initial());
@@ -64,6 +97,29 @@ void main() {
       s.dispatch(const DispensingQueueLoadedAction(awaiting: [], dispensed: []));
       expect(s.state.dispensingState.hasLoadedOnce, isTrue);
       expect(s.state.dispensingState.awaiting, isEmpty);
+    });
+
+    test('the loaded queue keeps which scripts have an order', () {
+      final s = store();
+      s.dispatch(DispensingQueueLoadedAction(
+        awaiting: [ClaimedPrescription.fromJson(_claimed({}))],
+        dispensed: const [],
+        openOrders: {8: _order(20, 8, 'accepted')},
+      ));
+
+      expect(s.state.dispensingState.orderFor(8)?.id, 20);
+      expect(s.state.dispensingState.ordersChecked, isTrue);
+    });
+
+    test('an unreadable order queue is not mistaken for no orders', () {
+      final s = store();
+      s.dispatch(const DispensingQueueLoadedAction(
+        awaiting: [],
+        dispensed: [],
+        ordersChecked: false,
+      ));
+
+      expect(s.state.dispensingState.ordersChecked, isFalse);
     });
 
     test('a dispense in flight marks only its own row busy', () {

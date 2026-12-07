@@ -78,6 +78,7 @@ Future<void> main() async {
       ),
       ...createDispensingMiddleware(
         repository: sl<DispensingRepository>(),
+        orders: sl<OrdersRepository>(),
       ),
       ...createPharmacyOrdersMiddleware(
         repository: sl<OrdersRepository>(),
