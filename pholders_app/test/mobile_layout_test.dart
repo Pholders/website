@@ -304,8 +304,8 @@ Future<void> _check(
   expect(problems, isEmpty, reason: '\n${problems.join('\n')}\n');
 }
 
-/// The top bar's bell belongs against its right margin: 38px on a desktop,
-/// 12px on a phone, plus the bell's own 8px of padding. A Flexible title
+/// The top bar's bell belongs at its right margin: 63px on a desktop, in
+/// line with the pages' top-right buttons, and 12px on a phone, plus the bell's own 8px of padding. A Flexible title
 /// beside a Spacer once left it in the middle of the bar. Returns what is
 /// wrong, or null.
 String? _bellOffEdge(WidgetTester tester, double width) {
@@ -323,7 +323,7 @@ String? _bellOffEdge(WidgetTester tester, double width) {
   final scale = (tester.getTopRight(bar).dx - tester.getTopLeft(bar).dx) /
       tester.getSize(bar).width;
   final gap = (tester.getTopRight(bar).dx - tester.getTopRight(bell).dx) / scale;
-  final want = (width < 768 ? 12 : 38) + 8;
+  final want = (width < 768 ? 12 : 63) + 8;
   if ((gap - want).abs() <= 1) return null;
   return 'the bell is ${gap.round()}px from the right edge of the top bar, '
       'not $want';

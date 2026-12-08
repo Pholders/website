@@ -81,7 +81,10 @@ class AppTopNavbar extends StatelessWidget implements PreferredSizeWidget {
       ),
       padding: compact
           ? const EdgeInsets.only(left: 4, right: 12)
-          : const EdgeInsets.only(left: 32, right: 38),
+          // 63 on the right ends the bell where the pages' own top-right
+          // buttons end (New Prescription is 71 from the edge; the bell has
+          // 8 of padding round it), so the two line up.
+          : const EdgeInsets.only(left: 32, right: 63),
       child: Row(
         children: [
           // Hamburger (mobile only)
@@ -152,7 +155,16 @@ class AppTopNavbar extends StatelessWidget implements PreferredSizeWidget {
             // and the Patients list, where it filters the patients table. Shown
             // only inside a shell that shares the query with the page, so it
             // always searches something.
-            if (query != null) _DoctorSearchField(query: query),
+            // A tablet's bar is not scaled up to the desktop design, so the
+            // full 410 would push the bell past the edge there.
+            if (query != null)
+              _DoctorSearchField(
+                query: query,
+                width: MediaQuery.sizeOf(context).width <
+                        AppTheme.desktopBreakpoint
+                    ? 300
+                    : 410,
+              ),
           ],
 
           if (!compact) const SizedBox(width: 26),
@@ -188,9 +200,13 @@ class AppTopNavbar extends StatelessWidget implements PreferredSizeWidget {
 
 /// The pale teal search pill from the design, a real text field.
 class _DoctorSearchField extends StatefulWidget {
-  const _DoctorSearchField({required this.query, this.compact = false});
+  const _DoctorSearchField(
+      {required this.query, this.compact = false, this.width = 410});
 
   final ValueNotifier<String> query;
+
+  /// Its width beside the title; a phone's fills the space instead.
+  final double width;
 
   /// On a phone: fills the space it is given, with a shorter hint.
   final bool compact;
@@ -226,7 +242,7 @@ class _DoctorSearchFieldState extends State<_DoctorSearchField> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: widget.compact ? null : 410,
+      width: widget.compact ? null : widget.width,
       height: 41,
       padding: const EdgeInsets.only(left: 14, right: 6),
       decoration: BoxDecoration(

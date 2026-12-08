@@ -177,13 +177,17 @@ class AppSidebar extends StatelessWidget {
                     // ── Logo ─────────────────────────────────────────────────────
                     if (!isIconOnly) ...[
                       const SizedBox(height: 24),
+                      // Centred over the menu card below it, which runs from
+                      // 42 on the left to 20 from the right.
                       Padding(
-                        padding: const EdgeInsets.only(left: 40),
-                        child: Image.asset(
-                          'assets/PHolders-icon.png',
-                          width: 76,
-                          height: 76,
-                          fit: BoxFit.contain,
+                        padding: const EdgeInsets.only(left: 42, right: 20),
+                        child: Center(
+                          child: Image.asset(
+                            'assets/PHolders-icon.png',
+                            width: 76,
+                            height: 76,
+                            fit: BoxFit.contain,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 20),
