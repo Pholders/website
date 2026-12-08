@@ -13,6 +13,7 @@ import '../../features/auth/data/pharmacy_auth_repository.dart';
 import '../../features/doctor/appointments/data/appointments_repository.dart';
 import '../../features/doctor/billing/data/billing_repository.dart';
 import '../../features/doctor/notifications/data/doctor_notifications_repository.dart';
+import '../../features/pharmacy/notifications/data/pharmacy_notifications_repository.dart';
 import '../../features/doctor/patients/data/patient_record_repository.dart';
 import '../../features/doctor/prescriptions/data/prescriptions_repository.dart';
 import '../../features/doctor/reviews/data/reviews_repository.dart';
@@ -86,6 +87,9 @@ Future<void> setupServiceLocator() async {
   // screen. test/service_locator_test.dart now checks they stay registered.
   sl.registerLazySingleton<DoctorNotificationsRepository>(
     () => DoctorNotificationsRepository(sl<ApiClient>()),
+  );
+  sl.registerLazySingleton<PharmacyNotificationsRepository>(
+    () => PharmacyNotificationsRepository(sl<ApiClient>()),
   );
 
   sl.registerLazySingleton<WebPushService>(

@@ -1,186 +1,127 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/di/service_locator.dart';
+import '../../../../core/network/api_exception.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../shared/theme/app_theme.dart';
+import '../../../../shared/widgets/app_feedback.dart';
+import '../../../doctor/notifications/data/doctor_notifications_repository.dart';
+import '../data/pharmacy_notifications_repository.dart';
 
-/// Notification model to represent a single notification.
-class Notification {
-
-  Notification({
-    required this.id,
-    required this.title,
-    required this.message,
-    required this.type,
-    required this.timestamp,
-    this.isRead = false,
-    this.actionLabel,
-    this.actionRoute,
-  });
-  final String id;
-  final String title;
-  final String message;
-  final NotificationType type;
-  final DateTime timestamp;
-  final bool isRead;
-  final String? actionLabel;
-  final String? actionRoute;
-}
-
-/// Types of notifications with corresponding colors.
-enum NotificationType {
-  info,
-  success,
-  warning,
-  error,
-  order,
-  prescription,
-  inventory,
-}
-
-/// Pharmacy Notifications Page — displays all pharmacy notifications in an organized list.
-/// Pharmacy Notifications Page ΓÇö displays all pharmacy notifications in an organized list.
+/// The pharmacy's notifications: new orders to review and cancelled ones, from
+/// /users/pharmacy/notifications.
 ///
-/// Features:
-/// - Notification list with different types (info, success, warning, error, order, prescription, inventory)
-/// - Filter by notification type
-/// - Mark as read/unread
-/// - Delete notifications
-/// - Responsive design matching the app theme
+/// It used to show seven invented notifications ("Prescription order from
+/// Dr. Smith", a counterfeit-medicine alert, a maintenance window), and
+/// reading or deleting one changed only the screen.
 class PharmacyNotificationsPage extends StatefulWidget {
-  const PharmacyNotificationsPage({super.key});
+  const PharmacyNotificationsPage({super.key, this.repository});
+
+  final PharmacyNotificationsRepository? repository;
 
   @override
   State<PharmacyNotificationsPage> createState() => _PharmacyNotificationsPageState();
 }
 
 class _PharmacyNotificationsPageState extends State<PharmacyNotificationsPage> {
-  late List<Notification> notifications;
-  String? selectedFilter = 'all';
-  String? expandedNotificationId;
+  late final PharmacyNotificationsRepository _repo =
+      widget.repository ?? sl<PharmacyNotificationsRepository>();
+
+  List<DoctorNotification> notifications = const [];
+  bool _loading = true;
+  String? _error;
+  String selectedFilter = 'all';
+  int? expandedNotificationId;
 
   @override
   void initState() {
     super.initState();
-    _initializeNotifications();
+    _load();
   }
 
-  void _initializeNotifications() {
-    notifications = [
-      Notification(
-        id: '1',
-        title: 'New Prescription Order',
-        message: 'Prescription order from Dr. Smith received for patient John Doe.',
-        type: NotificationType.prescription,
-        timestamp: DateTime.now().subtract(const Duration(hours: 1)),
-        isRead: false,
-        actionLabel: 'View',
-        actionRoute: '/pharmacy/prescriptions',
-      ),
-      Notification(
-        id: '2',
-        title: 'Low Inventory Alert',
-        message: 'Paracetamol 500mg stock is below minimum threshold. Please reorder.',
-        type: NotificationType.inventory,
-        timestamp: DateTime.now().subtract(const Duration(hours: 3)),
-        isRead: false,
-        actionLabel: 'Reorder',
-        actionRoute: '/pharmacy/inventory',
-      ),
-      Notification(
-        id: '3',
-        title: 'Order Delivered',
-        message: 'Medicine order #ORD-2024-5432 has been successfully delivered.',
-        type: NotificationType.success,
-        timestamp: DateTime.now().subtract(const Duration(hours: 6)),
-        isRead: true,
-      ),
-      Notification(
-        id: '4',
-        title: 'Payment Received',
-        message: 'Payment of R2,450.00 received from Medical Aid provider. Order settled.',
-        type: NotificationType.success,
-        timestamp: DateTime.now().subtract(const Duration(hours: 12)),
-        isRead: true,
-        actionLabel: 'View Invoice',
-        actionRoute: '/pharmacy/billing',
-      ),
-      Notification(
-        id: '5',
-        title: 'Dispensing Queue Alert',
-        message: '5 prescriptions pending in your dispensing queue. Please review.',
-        type: NotificationType.info,
-        timestamp: DateTime.now().subtract(const Duration(hours: 18)),
-        isRead: false,
-        actionLabel: 'Review',
-        actionRoute: '/pharmacy/dispensing-queue',
-      ),
-      Notification(
-        id: '6',
-        title: 'Counterfeit Medicine Alert',
-        message: 'System detected potential counterfeit medication batch. DO NOT DISPENSE.',
-        type: NotificationType.error,
-        timestamp: DateTime.now().subtract(const Duration(days: 1)),
-        isRead: false,
-        actionLabel: 'Report',
-        actionRoute: '/pharmacy/inventory',
-      ),
-      Notification(
-        id: '7',
-        title: 'System Maintenance',
-        message: 'Scheduled maintenance on Saturday 2:00 AM - 4:00 AM. System will be unavailable.',
-        type: NotificationType.warning,
-        timestamp: DateTime.now().subtract(const Duration(days: 2)),
-        isRead: true,
-      ),
-    ];
-  }
-
-  List<Notification> get filteredNotifications {
-    if (selectedFilter == 'all') return notifications;
-    if (selectedFilter == 'unread') return notifications.where((n) => !n.isRead).toList();
-    return notifications.where((n) => n.type.toString().split('.').last == selectedFilter).toList();
-  }
-
-  void _toggleReadStatus(String notificationId) {
-    final index = notifications.indexWhere((n) => n.id == notificationId);
-    if (index != -1) {
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final rows = await _repo.fetch();
+      if (!mounted) return;
       setState(() {
-        notifications[index] = Notification(
-          id: notifications[index].id,
-          title: notifications[index].title,
-          message: notifications[index].message,
-          type: notifications[index].type,
-          timestamp: notifications[index].timestamp,
-          isRead: !notifications[index].isRead,
-          actionLabel: notifications[index].actionLabel,
-          actionRoute: notifications[index].actionRoute,
-        );
+        notifications = rows;
+        _loading = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = e.message;
       });
     }
   }
 
-  void _deleteNotification(String notificationId) {
-    setState(() {
-      notifications.removeWhere((n) => n.id == notificationId);
-    });
+  int get _unread => notifications.where((n) => !n.isRead).length;
+
+  List<DoctorNotification> get filteredNotifications {
+    if (selectedFilter == 'all') return notifications;
+    if (selectedFilter == 'unread') return notifications.where((n) => !n.isRead).toList();
+    return notifications.where((n) => n.kind.name == selectedFilter).toList();
   }
 
-  void _markAllAsRead() {
-    setState(() {
-      notifications = notifications
-          .map((n) => Notification(
-            id: n.id,
-            title: n.title,
-            message: n.message,
-            type: n.type,
-            timestamp: n.timestamp,
-            isRead: true,
-            actionLabel: n.actionLabel,
-            actionRoute: n.actionRoute,
-          ))
-          .toList();
-    });
+  /// Applies [change] at once, saves it, and puts the list back with a
+  /// message if the server refuses.
+  Future<void> _optimistic(
+    List<DoctorNotification> Function(List<DoctorNotification>) change,
+    Future<void> Function() save,
+    String failure, {
+    String? success,
+  }) async {
+    final before = notifications;
+    setState(() => notifications = change(notifications));
+    _repo.unread.value = _unread;
+    try {
+      await save();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => notifications = before);
+      _repo.unread.value = _unread;
+      AppFeedback.error(context, e, title: failure);
+      return;
+    }
+    if (success != null && mounted) AppFeedback.success(context, success);
+  }
+
+  void _setRead(DoctorNotification n, bool read) => _optimistic(
+        (list) => [for (final x in list) x.id == n.id ? x.copyWith(isRead: read) : x],
+        () => _repo.setRead(n.id, read: read),
+        'Could not update the notification',
+      );
+
+  void _toggleReadStatus(DoctorNotification n) => _setRead(n, !n.isRead);
+
+  void _deleteNotification(DoctorNotification n) => _optimistic(
+        (list) => list.where((x) => x.id != n.id).toList(),
+        () => _repo.delete(n.id),
+        'Could not delete the notification',
+        success: 'Notification deleted',
+      );
+
+  void _markAllAsRead() => _optimistic(
+        (list) => [for (final x in list) x.copyWith(isRead: true)],
+        _repo.markAllRead,
+        'Could not mark them read',
+        success: 'All notifications marked as read',
+      );
+
+  /// Where a notification's button goes: the order it is about.
+  (String, String)? _action(DoctorNotification n) {
+    final orderId = n.data['orderId'];
+    if (n.kind != NotificationKind.order || orderId == null) return null;
+    return (
+      'View order',
+      AppRoutes.pharmacyOrderDetail.replaceFirst(':orderId', '$orderId'),
+    );
   }
 
   @override
@@ -191,7 +132,6 @@ class _PharmacyNotificationsPageState extends State<PharmacyNotificationsPage> {
         child: Stack(
           children: [
             // ── Scrollable content ────────────────────────────────────────
-            // ΓöÇΓöÇ Scrollable content ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
             SingleChildScrollView(
               child: Padding(
                 padding: const EdgeInsets.all(24),
@@ -201,8 +141,14 @@ class _PharmacyNotificationsPageState extends State<PharmacyNotificationsPage> {
                     const SizedBox(height: 220), // Space for fixed header
                     
                     // ── Notifications List ───────────────────────────────────────
-                    // ΓöÇΓöÇ Notifications List ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
-                    if (filteredNotifications.isEmpty)
+                    if (_loading)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 40),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (_error != null)
+                      _buildError()
+                    else if (filteredNotifications.isEmpty)
                       _buildEmptyState()
                     else
                       Column(
@@ -222,7 +168,6 @@ class _PharmacyNotificationsPageState extends State<PharmacyNotificationsPage> {
             ),
 
             // ── Fixed Header ──────────────────────────────────────────────
-            // ΓöÇΓöÇ Fixed Header ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
             Positioned(
               top: 0,
               left: 0,
@@ -276,7 +221,7 @@ class _PharmacyNotificationsPageState extends State<PharmacyNotificationsPage> {
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                '${notifications.where((n) => !n.isRead).length} unread',
+                                '$_unread unread',
                                 style: const TextStyle(
                                   fontSize: 12,
                                   color: Color(0xFF1F2937),
@@ -314,33 +259,6 @@ class _PharmacyNotificationsPageState extends State<PharmacyNotificationsPage> {
                               ),
                             ),
                           ),
-                        const SizedBox(width: 8),
-                        GestureDetector(
-                          onTap: () => context.go(AppRoutes.pharmacySettingsNotifications),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: const Color(0xFFD1F5F5)),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.settings_rounded, color: Color(0xFF309CA3), size: 16),
-                                SizedBox(width: 8),
-                                Text(
-                                  'Manage Settings',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: Color(0xFF309CA3),
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -376,8 +294,6 @@ class _PharmacyNotificationsPageState extends State<PharmacyNotificationsPage> {
       ('all', 'All'),
       ('unread', 'Unread'),
       ('order', 'Orders'),
-      ('prescription', 'Prescriptions'),
-      ('inventory', 'Inventory'),
     ];
 
     return SingleChildScrollView(
@@ -417,19 +333,19 @@ class _PharmacyNotificationsPageState extends State<PharmacyNotificationsPage> {
     );
   }
 
-  Widget _buildNotificationCard(Notification notification) {
-    final typeColor = _getNotificationTypeColor(notification.type);
-    final typeIcon = _getNotificationTypeIcon(notification.type);
+  Widget _buildNotificationCard(DoctorNotification notification) {
+    final typeColor = _getNotificationTypeColor(notification);
+    final typeIcon = _getNotificationTypeIcon(notification);
     final isExpanded = expandedNotificationId == notification.id;
+    final action = _action(notification);
 
     return GestureDetector(
       onTap: () {
         setState(() {
           expandedNotificationId = isExpanded ? null : notification.id;
-          if (!isExpanded && !notification.isRead) {
-            _toggleReadStatus(notification.id);
-          }
         });
+        // Opening one reads it.
+        if (!isExpanded && !notification.isRead) _setRead(notification, true);
       },
       child: Container(
       decoration: BoxDecoration(
@@ -455,7 +371,6 @@ class _PharmacyNotificationsPageState extends State<PharmacyNotificationsPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // ── Title Row ────────────────────────────────────────────────
-            // ΓöÇΓöÇ Title Row ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -526,9 +441,9 @@ class _PharmacyNotificationsPageState extends State<PharmacyNotificationsPage> {
                 PopupMenuButton<String>(
                   onSelected: (value) {
                     if (value == 'delete') {
-                      _deleteNotification(notification.id);
+                      _deleteNotification(notification);
                     } else if (value == 'toggle') {
-                      _toggleReadStatus(notification.id);
+                      _toggleReadStatus(notification);
                     }
                   },
                   itemBuilder: (BuildContext context) => [
@@ -562,23 +477,20 @@ class _PharmacyNotificationsPageState extends State<PharmacyNotificationsPage> {
             ),
 
             // ── Timestamp & Actions ──────────────────────────────────────
-            // ΓöÇΓöÇ Timestamp & Actions ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
             const SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  _formatTimestamp(notification.timestamp),
+                  _formatTimestamp(notification.createdAt),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: AppTheme.textSecondary,
                     fontSize: 11,
                   ),
                 ),
-                if (notification.actionLabel != null && notification.actionRoute != null)
+                if (action != null)
                   TextButton(
-                    onPressed: () {
-                      context.go(notification.actionRoute!);
-                    },
+                    onPressed: () => context.go(action.$2),
                     style: TextButton.styleFrom(
                       foregroundColor: const Color(0xFF309CA3),
                       padding: EdgeInsets.zero,
@@ -586,7 +498,7 @@ class _PharmacyNotificationsPageState extends State<PharmacyNotificationsPage> {
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                     child: Text(
-                      notification.actionLabel!,
+                      action.$1,
                       style: const TextStyle(
                         fontWeight: FontWeight.w600,
                         fontSize: 12,
@@ -627,7 +539,7 @@ class _PharmacyNotificationsPageState extends State<PharmacyNotificationsPage> {
           ),
           const SizedBox(height: 8),
           Text(
-            'You\'re all caught up! New notifications will appear here.',
+            'You are told here when a patient sends you an order, or cancels one.',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: AppTheme.textSecondary,
             ),
@@ -638,44 +550,37 @@ class _PharmacyNotificationsPageState extends State<PharmacyNotificationsPage> {
     );
   }
 
-  Color _getNotificationTypeColor(NotificationType type) {
-    switch (type) {
-      case NotificationType.success:
-        return AppTheme.secondary;
-      case NotificationType.warning:
-        return AppTheme.warning;
-      case NotificationType.error:
-        return AppTheme.error;
-      case NotificationType.prescription:
-        return AppTheme.primary;
-      case NotificationType.order:
-        return AppTheme.secondary;
-      case NotificationType.inventory:
-        return AppTheme.warning;
-      case NotificationType.info:
-      default:
-        return AppTheme.primary;
-    }
+  Widget _buildError() {
+    return Padding(
+      padding: const EdgeInsets.only(top: 40),
+      child: Center(
+        child: Column(
+          children: [
+            const Icon(Icons.cloud_off, size: 40, color: AppTheme.textSecondary),
+            const SizedBox(height: 12),
+            Text(
+              _error ?? 'Could not load your notifications',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 8),
+            TextButton(onPressed: _load, child: const Text('Try again')),
+          ],
+        ),
+      ),
+    );
   }
 
-  IconData _getNotificationTypeIcon(NotificationType type) {
-    switch (type) {
-      case NotificationType.success:
-        return Icons.check_circle;
-      case NotificationType.warning:
-        return Icons.warning;
-      case NotificationType.error:
-        return Icons.error;
-      case NotificationType.prescription:
-        return Icons.medication;
-      case NotificationType.order:
-        return Icons.shopping_cart;
-      case NotificationType.inventory:
-        return Icons.inventory_2;
-      case NotificationType.info:
-      default:
-        return Icons.info;
-    }
+  Color _getNotificationTypeColor(DoctorNotification n) {
+    if (n.kind != NotificationKind.order) return AppTheme.primary;
+    return n.data['status'] == 'cancelled' ? AppTheme.error : AppTheme.secondary;
+  }
+
+  IconData _getNotificationTypeIcon(DoctorNotification n) {
+    if (n.kind != NotificationKind.order) return Icons.info;
+    return n.data['status'] == 'cancelled'
+        ? Icons.remove_shopping_cart_outlined
+        : Icons.shopping_cart;
   }
 
   String _formatTimestamp(DateTime timestamp) {

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/routing/app_routes.dart';
 import '../../features/doctor/notifications/data/doctor_notifications_repository.dart';
+import '../../features/pharmacy/notifications/data/pharmacy_notifications_repository.dart';
 import '../../shared/constants/app_constants.dart';
 import '../theme/app_theme.dart';
 import 'doctor_search_scope.dart';
@@ -185,10 +186,11 @@ class AppTopNavbar extends StatelessWidget implements PreferredSizeWidget {
                     height: 32,
                   ),
                 ),
-                if (isPharmacy)
-                  const Positioned(right: 6, top: 6, child: _RedDot())
-                else
-                  const Positioned(right: 0, top: 2, child: _DoctorUnreadDot()),
+                Positioned(
+                  right: 0,
+                  top: 2,
+                  child: _UnreadDot(pharmacy: isPharmacy),
+                ),
               ],
             ),
           ),
@@ -284,39 +286,31 @@ class _DoctorSearchFieldState extends State<_DoctorSearchField> {
   }
 }
 
-class _RedDot extends StatelessWidget {
-  const _RedDot();
+/// The bell shows how many notifications are unread, and nothing when none
+/// are. It used to show a plain dot always (and still did for a pharmacy, which
+/// had no inbox until 2026-12-08). Checks the count each time the bar is built
+/// for a new page, and follows the Notifications page as it is read.
+class _UnreadDot extends StatefulWidget {
+  const _UnreadDot({required this.pharmacy});
+
+  /// Whose inbox to count.
+  final bool pharmacy;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 10,
-      height: 10,
-      decoration: BoxDecoration(
-        color: const Color(0xFFEF4444),
-        shape: BoxShape.circle,
-        border: Border.all(color: Colors.white, width: 1.5),
-      ),
-    );
-  }
+  State<_UnreadDot> createState() => _UnreadDotState();
 }
 
-/// The doctor's bell shows how many notifications are unread, and nothing when
-/// none are. It used to show a plain dot always. Checks the count each time the
-/// bar is built for a new page, and follows the Notifications page as the
-/// doctor reads.
-class _DoctorUnreadDot extends StatefulWidget {
-  const _DoctorUnreadDot();
-
-  @override
-  State<_DoctorUnreadDot> createState() => _DoctorUnreadDotState();
-}
-
-class _DoctorUnreadDotState extends State<_DoctorUnreadDot> {
-  DoctorNotificationsRepository? get _repo =>
-      sl.isRegistered<DoctorNotificationsRepository>()
-          ? sl<DoctorNotificationsRepository>()
+class _UnreadDotState extends State<_UnreadDot> {
+  DoctorNotificationsRepository? get _repo {
+    if (widget.pharmacy) {
+      return sl.isRegistered<PharmacyNotificationsRepository>()
+          ? sl<PharmacyNotificationsRepository>()
           : null;
+    }
+    return sl.isRegistered<DoctorNotificationsRepository>()
+        ? sl<DoctorNotificationsRepository>()
+        : null;
+  }
 
   @override
   void initState() {

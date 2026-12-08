@@ -39,6 +39,7 @@ import '../../features/doctor/sick_notes/presentation/sick_notes_page.dart';
 import '../../features/doctor/appointments/presentation/appointments_page.dart';
 import '../../features/doctor/billing/presentation/billing_page.dart';
 import '../../features/doctor/notifications/presentation/notifications_page.dart';
+import '../../features/pharmacy/notifications/presentation/pharmacy_notifications_page.dart';
 import '../../features/doctor/settings/presentation/settings_page.dart';
 import '../../features/doctor/settings/presentation/account_settings.dart';
 import '../../features/doctor/settings/presentation/practice_settings.dart';
@@ -366,6 +367,12 @@ GoRouter createRouter(Store<AppState> store) {
             builder: (context, state) => OrderDetailPage(
               orderId: state.pathParameters['orderId']!,
             ),
+          ),
+          // The bell's page. It was built but never routed, so the bell led
+          // nowhere until 2026-12-08.
+          GoRoute(
+            path: AppRoutes.pharmacyNotifications,
+            builder: (context, state) => const PharmacyNotificationsPage(),
           ),
           GoRoute(
             path: AppRoutes.pharmacyInventory,

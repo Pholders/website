@@ -21,6 +21,7 @@ import 'features/auth/data/pharmacy_auth_repository.dart';
 import 'features/doctor/appointments/data/appointments_repository.dart';
 import 'features/doctor/appointments/redux/appointments_middleware.dart';
 import 'features/doctor/notifications/data/doctor_notifications_repository.dart';
+import 'features/pharmacy/notifications/data/pharmacy_notifications_repository.dart';
 import 'features/doctor/patients/data/patient_record_repository.dart';
 import 'features/doctor/patients/redux/patient_records_middleware.dart';
 import 'features/doctor/prescriptions/data/prescriptions_repository.dart';
@@ -100,6 +101,8 @@ Future<void> main() async {
   push.received.listen((_) {
     if (store.state.authState.isDoctor) {
       sl<DoctorNotificationsRepository>().fetch(limit: 1).ignore();
+    } else if (store.state.authState.role == 'pharmacy') {
+      sl<PharmacyNotificationsRepository>().fetch(limit: 1).ignore();
     }
   });
   await push.start();

@@ -566,6 +566,7 @@ class _DoctorNotificationsPageState extends State<DoctorNotificationsPage> {
         NotificationKind.payment => Icons.payments_outlined,
         NotificationKind.prescription => Icons.medication,
         NotificationKind.review => Icons.star_rounded,
+        NotificationKind.order => Icons.shopping_cart,
         NotificationKind.other => Icons.info,
       };
 

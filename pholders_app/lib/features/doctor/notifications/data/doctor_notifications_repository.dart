@@ -4,13 +4,14 @@ import '../../../../core/network/api_client.dart';
 
 /// What a notification is about. Anything the backend adds later reads as
 /// [other] rather than breaking the list.
-enum NotificationKind { appointment, payment, prescription, review, other }
+enum NotificationKind { appointment, payment, prescription, review, order, other }
 
 NotificationKind _kindFrom(Object? value) => switch (value?.toString()) {
       'appointment' => NotificationKind.appointment,
       'payment' => NotificationKind.payment,
       'prescription' => NotificationKind.prescription,
       'review' => NotificationKind.review,
+      'order' => NotificationKind.order,
       _ => NotificationKind.other,
     };
 
@@ -64,17 +65,24 @@ class DoctorNotification {
 ///
 /// [unread] is shared so the bell in the top bar and the page agree: the page
 /// updates it as the doctor reads, and the bell listens.
+///
+/// The pharmacy's inbox has the same shape at another address, so
+/// PharmacyNotificationsRepository is this with a different [path].
 class DoctorNotificationsRepository {
-  DoctorNotificationsRepository(this._api);
+  DoctorNotificationsRepository(this._api,
+      {this.path = '/users/doctor/notifications'});
 
   final ApiClient _api;
+
+  /// Where the inbox lives on the server.
+  final String path;
 
   final ValueNotifier<int> unread = ValueNotifier(0);
 
   // ApiClient hands back the response's `data` object itself.
   Future<List<DoctorNotification>> fetch({int limit = 100}) async {
     final data = await _api.get(
-      '/users/doctor/notifications',
+      path,
       queryParameters: {'limit': limit},
     );
     unread.value = int.tryParse('${data['unreadCount']}') ?? 0;
@@ -89,18 +97,18 @@ class DoctorNotificationsRepository {
   /// Only the count, for the bell.
   Future<void> refreshUnread() async {
     final data = await _api.get(
-      '/users/doctor/notifications',
+      path,
       queryParameters: {'limit': 1},
     );
     unread.value = int.tryParse('${data['unreadCount']}') ?? 0;
   }
 
   Future<void> setRead(int id, {required bool read}) =>
-      _api.patch('/users/doctor/notifications/$id/read', body: {'read': read});
+      _api.patch('$path/$id/read', body: {'read': read});
 
   Future<void> markAllRead() =>
-      _api.patch('/users/doctor/notifications/read-all');
+      _api.patch('$path/read-all');
 
   Future<void> delete(int id) =>
-      _api.delete('/users/doctor/notifications/$id');
+      _api.delete('$path/$id');
 }

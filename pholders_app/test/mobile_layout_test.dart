@@ -138,6 +138,7 @@ const mustShow = {
   '/pharmacy/prescriptions': 'Sipho Dlamini',
   '/pharmacy/prescriptions/13': 'Community-acquired pneumonia',
   '/pharmacy/dashboard': 'Sipho Dlamini',
+  '/pharmacy/notifications': 'New order to review',
 };
 
 class _Session extends TokenStorage {

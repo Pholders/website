@@ -118,6 +118,33 @@ final List<(String, Object? Function())> _routes = [
         },
   ),
   (
+    r'/users/pharmacy/notifications',
+    () => {
+          'unreadCount': 2,
+          'notifications': [
+            for (var i = 0; i < 4; i++)
+              {
+                'id': i + 1,
+                'type': 'order',
+                'title': i.isEven ? 'New order to review' : 'Order cancelled',
+                'body': i.isEven
+                    ? '${_names[i % _names.length]} sent RX-179258462691$i '
+                        '(2 medicines) and is claiming from medical aid. '
+                        'Accept or decline it on Orders.'
+                    : '${_names[i % _names.length]} cancelled order #${20 + i} '
+                        '(RX-179258462691$i). There is nothing more to prepare '
+                        'for it.',
+                'created_at': _day(-i, 9),
+                'is_read': i > 1,
+                'data': {
+                  'orderId': 20 + i,
+                  'status': i.isEven ? 'pending' : 'cancelled',
+                },
+              },
+          ],
+        },
+  ),
+  (
     r'/users/doctor/payments/summary',
     () => {
           'totalPayments': 4,
