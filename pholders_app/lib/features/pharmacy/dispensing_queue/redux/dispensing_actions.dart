@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../orders/data/models/pharmacy_order.dart';
 import '../data/models/claimed_prescription.dart';
 
@@ -34,9 +36,17 @@ class DispensingQueueFailedAction {
 
 /// Dispatched when the pharmacy hands the medicine over.
 class DispensePrescriptionAction {
-  const DispensePrescriptionAction({required this.prescriptionId, this.notes});
+  const DispensePrescriptionAction({
+    required this.prescriptionId,
+    this.notes,
+    this.result,
+  });
   final int prescriptionId;
   final String? notes;
+
+  /// Completes once the dispense is saved, or with the error if it is not,
+  /// so the screen can confirm it (SRS BR-040).
+  final Completer<void>? result;
 }
 
 /// Dispatched when a dispense fails, so the row can say why.

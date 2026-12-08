@@ -386,10 +386,11 @@ class _BrowserNotificationsState extends State<_BrowserNotifications> {
       _status = status;
     });
     if (on && status == WebPushStatus.off) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Browser notifications could not be switched on. '
-            'Try again in a moment.'),
-      ));
+      AppFeedback.error(
+          context,
+          'Browser notifications could not be switched on. Check that this '
+          'browser allows notifications for Pholders, then try again.',
+          title: 'Notifications not switched on');
     }
   }
 

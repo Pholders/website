@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../shared/utils/responsive_helper.dart';
+import '../../../../shared/widgets/app_feedback.dart';
 import '../data/inventory_item.dart';
 import '../data/inventory_repository.dart';
 
@@ -131,11 +132,8 @@ class _InventoryBodyState extends State<_InventoryBody> {
     _load();
   }
 
-  void _toast(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
+  /// Confirms a saved change in the app's one style (SRS BR-040).
+  void _toast(String message) => AppFeedback.success(context, message);
 
   // ─── Actions ───────────────────────────────────────────────────────────────
 
@@ -146,7 +144,7 @@ class _InventoryBodyState extends State<_InventoryBody> {
         onSave: (fields) => widget.repository.create(fields),
       ),
     );
-    if (saved == null) return;
+    if (saved == null || !mounted) return;
     _toast('${saved.medicationName} added to your stock');
     await _load();
   }
@@ -159,7 +157,7 @@ class _InventoryBodyState extends State<_InventoryBody> {
         onSave: (fields) => widget.repository.update(item.id, fields),
       ),
     );
-    if (saved == null) return;
+    if (saved == null || !mounted) return;
     _toast('${saved.medicationName} saved');
     await _load();
   }
@@ -173,7 +171,7 @@ class _InventoryBodyState extends State<_InventoryBody> {
             .adjust(item.id, delta: delta, reason: reason, notes: notes),
       ),
     );
-    if (saved == null) return;
+    if (saved == null || !mounted) return;
     _toast('${saved.medicationName}: ${saved.quantityOnHand} on hand');
     await _load();
   }
@@ -207,7 +205,8 @@ class _InventoryBodyState extends State<_InventoryBody> {
       await _load();
     } catch (error) {
       if (!mounted) return;
-      _toast(_messageFor(error, 'It could not be removed.'));
+      AppFeedback.error(context, _messageFor(error, 'It could not be removed.'),
+          title: '${item.medicationName} not removed');
     }
   }
 

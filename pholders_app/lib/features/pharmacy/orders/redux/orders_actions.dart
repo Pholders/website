@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../data/models/pharmacy_order.dart';
 import '../data/orders_repository.dart' show ClaimOutcome;
 
@@ -26,10 +28,14 @@ class AcceptOrderAction {
     required this.orderId,
     required this.totalAmount,
     this.patientResponsibility,
+    this.result,
   });
   final int orderId;
   final double totalAmount;
   final double? patientResponsibility;
+  /// Completes once the change is saved, or with the error if it is not, so
+  /// the screen can say how it went (SRS BR-040).
+  final Completer<void>? result;
 }
 
 /// Dispatched when the pharmacy records a medical aid's decision.
@@ -41,6 +47,7 @@ class RecordClaimAction {
     this.amountPaid,
     this.claimNumber,
     this.rejectionReason,
+    this.result,
   });
   final int orderId;
   final ClaimOutcome outcome;
@@ -48,22 +55,40 @@ class RecordClaimAction {
   final double? amountPaid;
   final String? claimNumber;
   final String? rejectionReason;
+
+  /// Completes once the change is saved, or with the error if it is not, so
+  /// the screen can say how it went (SRS BR-040).
+  final Completer<void>? result;
 }
 
 /// Dispatched when the pharmacy declines one.
 ///
 /// The reason reaches the patient, so it is not optional here.
 class RejectOrderAction {
-  const RejectOrderAction({required this.orderId, required this.reason});
+  const RejectOrderAction({
+    required this.orderId,
+    required this.reason,
+    this.result,
+  });
   final int orderId;
   final String reason;
+  /// Completes once the change is saved, or with the error if it is not, so
+  /// the screen can say how it went (SRS BR-040).
+  final Completer<void>? result;
 }
 
 /// Dispatched to move an order to its next state.
 class SetOrderStatusAction {
-  const SetOrderStatusAction({required this.orderId, required this.status});
+  const SetOrderStatusAction({
+    required this.orderId,
+    required this.status,
+    this.result,
+  });
   final int orderId;
   final OrderStatus status;
+  /// Completes once the change is saved, or with the error if it is not, so
+  /// the screen can say how it went (SRS BR-040).
+  final Completer<void>? result;
 }
 
 /// Dispatched when an order action fails, so the row can say why.

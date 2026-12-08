@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_redux/flutter_redux.dart';
 
 import '../../../../app/app_state.dart';
+import '../../../../shared/widgets/app_feedback.dart';
 import '../data/models/pharmacy_order.dart';
 import '../redux/orders_actions.dart';
 
@@ -22,8 +25,30 @@ class OrderActionButtons extends StatelessWidget {
   static const Color _textDark = Color(0xFF1F2937);
   static const Color _textMuted = Color(0xFF6B7280);
 
-  void _dispatch(BuildContext context, dynamic action) =>
-      StoreProvider.of<AppState>(context).dispatch(action);
+  /// Sends an order change made with [done] as its result, and says how it
+  /// went (SRS BR-040): a toast saying [success], or a dialog with the reason
+  /// it failed. Without this a failure showed only when the list was empty.
+  ///
+  /// Both hang off the app's navigator rather than this row: the change can
+  /// move the order out of the list, and the row with it, before the answer.
+  Future<void> _send(
+    BuildContext context,
+    Completer<void> done,
+    Object action, {
+    required String success,
+  }) async {
+    final host = Navigator.of(context, rootNavigator: true).context;
+    StoreProvider.of<AppState>(context).dispatch(action);
+    try {
+      await done.future;
+    } catch (e) {
+      if (host.mounted) {
+        AppFeedback.error(host, e, title: 'Order ${order.reference} not updated');
+      }
+      return;
+    }
+    if (host.mounted) AppFeedback.success(host, success);
+  }
 
   @override
   Widget build(BuildContext context) => _buildAction(context);
@@ -35,10 +60,12 @@ class OrderActionButtons extends StatelessWidget {
     if (busy) return const OrderPill(label: 'Working...', enabled: false);
 
     if (order.status == OrderStatus.pending) {
-      return Row(
+      // Wraps rather than overflowing when the column is narrow.
+      return Wrap(
+        spacing: 6,
+        runSpacing: 6,
         children: [
           OrderPill(label: 'Accept', onTap: () => _confirmAccept(context)),
-          const SizedBox(width: 6),
           OrderPill(
             label: 'Decline',
             danger: true,
@@ -72,7 +99,16 @@ class OrderActionButtons extends StatelessWidget {
       },
       onTap: next == OrderStatus.pickedUp
           ? () => _confirmCollected(context)
-          : () => _dispatch(context, SetOrderStatusAction(orderId: order.id, status: next)),
+          : () {
+              final done = Completer<void>();
+              _send(
+                context,
+                done,
+                SetOrderStatusAction(
+                    orderId: order.id, status: next, result: done),
+                success: 'Order ${order.reference} marked as ${next.label}.',
+              );
+            },
     );
   }
 
@@ -98,7 +134,18 @@ class OrderActionButtons extends StatelessWidget {
           ElevatedButton(
             onPressed: () {
               Navigator.pop(ctx);
-              _dispatch(context, SetOrderStatusAction(orderId: order.id, status: OrderStatus.pickedUp));
+              final done = Completer<void>();
+              _send(
+                context,
+                done,
+                SetOrderStatusAction(
+                  orderId: order.id,
+                  status: OrderStatus.pickedUp,
+                  result: done,
+                ),
+                success: 'Order ${order.reference} collected. The '
+                    'prescription is marked as dispensed.',
+              );
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: _teal,
@@ -168,7 +215,21 @@ class OrderActionButtons extends StatelessWidget {
                     ? null
                     : () {
                         Navigator.pop(ctx);
-                        _dispatch(context, AcceptOrderAction(orderId: order.id, totalAmount: total));
+                        final done = Completer<void>();
+                        _send(
+                          context,
+                          done,
+                          AcceptOrderAction(
+                            orderId: order.id,
+                            totalAmount: total,
+                            result: done,
+                          ),
+                          success: order.isMedicalAid
+                              ? 'Order ${order.reference} accepted. Record '
+                                  "the medical aid's decision next."
+                              : 'Order ${order.reference} accepted. The '
+                                  'patient is told the total.',
+                        );
                       },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _teal,
@@ -312,15 +373,25 @@ class OrderActionButtons extends StatelessWidget {
                     ? null
                     : () {
                         Navigator.pop(ctx);
-                        _dispatch(context, RecordClaimAction(
-                          orderId: order.id,
-                          outcome: outcome,
-                          amountClaimed: claimed,
-                          amountPaid: rejected ? 0 : paid,
-                          claimNumber: numberController.text.trim(),
-                          rejectionReason:
-                              rejected ? reasonController.text.trim() : null,
-                        ));
+                        final done = Completer<void>();
+                        _send(
+                          context,
+                          done,
+                          RecordClaimAction(
+                            orderId: order.id,
+                            outcome: outcome,
+                            amountClaimed: claimed,
+                            amountPaid: rejected ? 0 : paid,
+                            claimNumber: numberController.text.trim(),
+                            rejectionReason:
+                                rejected ? reasonController.text.trim() : null,
+                            result: done,
+                          ),
+                          success: rejected
+                              ? 'Claim for ${order.reference} recorded as '
+                                  'rejected. The patient is told.'
+                              : 'Claim for ${order.reference} recorded.',
+                        );
                       },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _teal,
@@ -386,7 +457,18 @@ class OrderActionButtons extends StatelessWidget {
                     ? null
                     : () {
                         Navigator.pop(ctx);
-                        _dispatch(context, RejectOrderAction(orderId: order.id, reason: reason));
+                        final done = Completer<void>();
+                        _send(
+                          context,
+                          done,
+                          RejectOrderAction(
+                            orderId: order.id,
+                            reason: reason,
+                            result: done,
+                          ),
+                          success: 'Order ${order.reference} declined. The '
+                              'patient is told why.',
+                        );
                       },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFFDC2626),

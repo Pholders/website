@@ -6,6 +6,7 @@ import 'package:redux/redux.dart';
 
 import 'package:pholders_app/app/app_state.dart';
 import 'package:pholders_app/shared/widgets/app_feedback.dart';
+import 'package:pholders_app/shared/utils/dialogs.dart';
 import 'package:pholders_app/shared/utils/responsive_helper.dart';
 import 'package:pholders_app/features/doctor/patients/presentation/patients_screen.dart'
     show Patient;
@@ -220,8 +221,9 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
   /// revoke without one, and it is what the record keeps in place of a delete.
   Future<void> _revokePrescription(Prescription rx) async {
     final controller = TextEditingController();
-    final reason = await showDialog<String>(
+    final reason = await showDialogThenDispose<String>(
       context: context,
+      controllers: [controller],
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
           final text = controller.text.trim();
@@ -265,7 +267,6 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
         },
       ),
     );
-    controller.dispose();
     if (reason == null || !mounted) return;
     final result = Completer<RxActionOutcome>();
     StoreProvider.of<AppState>(context).dispatch(

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:redux/redux.dart';
 
 import '../../../../app/app_state.dart';
@@ -25,6 +27,7 @@ List<Middleware<AppState>> createPharmacyOrdersMiddleware({
     Store<AppState> store,
     int orderId,
     Future<void> Function() call,
+    Completer<void>? result,
   ) async {
     try {
       await call();
@@ -32,8 +35,12 @@ List<Middleware<AppState>> createPharmacyOrdersMiddleware({
       store.dispatch(
         OrderActionFailedAction(orderId: orderId, errorMessage: e.message),
       );
+      await load(store);
+      result?.completeError(e);
+      return;
     }
     await load(store);
+    result?.complete();
   }
 
   void middleware(Store<AppState> store, dynamic action, NextDispatcher next) {
@@ -46,13 +53,15 @@ List<Middleware<AppState>> createPharmacyOrdersMiddleware({
             action.orderId,
             totalAmount: action.totalAmount,
             patientResponsibility: action.patientResponsibility,
-          ));
+          ), action.result);
     } else if (action is RejectOrderAction) {
       run(store, action.orderId,
-          () => repository.reject(action.orderId, reason: action.reason));
+          () => repository.reject(action.orderId, reason: action.reason),
+          action.result);
     } else if (action is SetOrderStatusAction) {
       run(store, action.orderId,
-          () => repository.setStatus(action.orderId, status: action.status));
+          () => repository.setStatus(action.orderId, status: action.status),
+          action.result);
     } else if (action is RecordClaimAction) {
       run(store, action.orderId, () => repository.recordClaim(
             action.orderId,
@@ -61,7 +70,7 @@ List<Middleware<AppState>> createPharmacyOrdersMiddleware({
             amountPaid: action.amountPaid,
             claimNumber: action.claimNumber,
             rejectionReason: action.rejectionReason,
-          ));
+          ), action.result);
     }
   }
 

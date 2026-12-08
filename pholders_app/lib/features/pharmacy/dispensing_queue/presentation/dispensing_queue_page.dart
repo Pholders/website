@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_redux/flutter_redux.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +7,7 @@ import 'package:redux/redux.dart';
 
 import '../../../../app/app_state.dart';
 import '../../../../core/routing/app_routes.dart';
+import '../../../../shared/widgets/app_feedback.dart';
 import '../../orders/data/models/pharmacy_order.dart';
 import '../data/models/claimed_prescription.dart';
 import '../redux/dispensing_actions.dart';
@@ -353,6 +356,19 @@ class _DispensingQueuePageState extends State<DispensingQueuePage> {
     );
   }
 
+  /// Confirms a dispense once it is saved. A failure is already shown on the
+  /// page, from the queue's error.
+  Future<void> _dispense(_QueueViewModel vm, ClaimedPrescription item) async {
+    try {
+      await vm.onDispense(item.id);
+    } catch (_) {
+      return;
+    }
+    if (!mounted) return;
+    AppFeedback.success(
+        context, '${item.number} dispensed to ${item.patientName}.');
+  }
+
   /// Dispensing cannot be undone from here, so it is confirmed first and the
   /// medicines are listed to check against what is being handed over.
   void _confirmDispense(_QueueViewModel vm, ClaimedPrescription item) {
@@ -402,7 +418,7 @@ class _DispensingQueuePageState extends State<DispensingQueuePage> {
           ElevatedButton(
             onPressed: () {
               Navigator.pop(ctx);
-              vm.onDispense(item.id);
+              _dispense(vm, item);
             },
             style: ElevatedButton.styleFrom(
                 backgroundColor: _teal,
@@ -516,8 +532,11 @@ class _QueueViewModel {
       errorMessage: state.errorMessage,
       openOrders: state.openOrders,
       ordersChecked: state.ordersChecked,
-      onDispense: (id) =>
-          store.dispatch(DispensePrescriptionAction(prescriptionId: id)),
+      onDispense: (id) {
+        final done = Completer<void>();
+        store.dispatch(DispensePrescriptionAction(prescriptionId: id, result: done));
+        return done.future;
+      },
       onRefresh: () => store.dispatch(const LoadDispensingQueueAction()),
     );
   }
@@ -528,7 +547,7 @@ class _QueueViewModel {
   final bool hasLoadedOnce;
   final Set<int> busyIds;
   final String? errorMessage;
-  final void Function(int prescriptionId) onDispense;
+  final Future<void> Function(int prescriptionId) onDispense;
   final VoidCallback onRefresh;
   final Map<int, PharmacyOrder> openOrders;
   final bool ordersChecked;

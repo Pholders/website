@@ -6,9 +6,12 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/app_state.dart';
 import '../../../../core/api/api_exception.dart';
 import '../../../../core/di/service_locator.dart';
+import '../../../../core/network/api_exception.dart' as net;
 import '../../../../core/realtime/realtime_gateway.dart';
 import '../../../../core/routing/app_routes.dart';
+import '../../../../shared/utils/dialogs.dart';
 import '../../../../shared/utils/responsive_helper.dart';
+import '../../../../shared/widgets/app_feedback.dart';
 import '../data/order_workflow_api.dart';
 
 /// Pharmacy Order Detail page matching the Figma design.
@@ -228,7 +231,10 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       final data = await _api.fetchDispenseSuggestions(widget.orderId);
       if (mounted) setState(() => _dispenseSuggestions = data);
     } on DioException catch (error) {
-      if (mounted) _showMessage(ApiException.fromDio(error).message);
+      if (mounted) {
+        AppFeedback.error(context, _plain(error),
+            title: 'Stock matches not loaded');
+      }
     } finally {
       if (mounted) setState(() => _acting = false);
     }
@@ -259,8 +265,9 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
             '${line['quantity'] ?? line['prescribed_quantity'] ?? line['prescribedQuantity'] ?? ''}',
       );
     }
-    final payload = await showDialog<List<OrderJson>>(
+    final payload = await showDialogThenDispose<List<OrderJson>>(
       context: context,
+      controllers: quantities.values,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: const Text('Confirm dispensing'),
@@ -320,11 +327,9 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
         ),
       ),
     );
-    for (final controller in quantities.values) {
-      controller.dispose();
-    }
-    if (payload == null || payload.isEmpty) return;
-    await _runAction(() => _api.dispenseItems(widget.orderId, payload));
+    if (payload == null || payload.isEmpty || !mounted) return;
+    await _runAction(() => _api.dispenseItems(widget.orderId, payload),
+        success: 'Items dispensed and taken off your stock.');
     await _loadDispenseSuggestions();
   }
 
@@ -412,18 +417,22 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
         _showMessage('Enter a valid quote amount.');
         return;
       }
-      await _runAction(() => _api.acceptOrder(
-            widget.orderId,
-            totalAmount: amount,
-            notes: fields.length > 1 ? fields[1] : null,
-          ));
+      await _runAction(
+        () => _api.acceptOrder(
+          widget.orderId,
+          totalAmount: amount,
+          notes: fields.length > 1 ? fields[1] : null,
+        ),
+        success: 'Order accepted.',
+      );
       return;
     }
     if (nextStatus == 'rejected') {
       response = await _showTextDialog('Reject order', 'Reason');
       if (response == null || response.trim().isEmpty) return;
       await _runAction(
-          () => _api.rejectOrder(widget.orderId, response!.trim()));
+          () => _api.rejectOrder(widget.orderId, response!.trim()),
+          success: 'Order rejected.');
       return;
     }
     if (nextStatus == 'cancelled') {
@@ -446,19 +455,29 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       );
       if (confirmed != true) return;
     }
-    await _runAction(() => _api.updateStatus(widget.orderId, nextStatus));
+    await _runAction(() => _api.updateStatus(widget.orderId, nextStatus),
+        success: nextStatus == 'cancelled'
+            ? 'Order cancelled.'
+            : 'Order marked as ${_label(nextStatus)}.');
   }
 
-  Future<void> _runAction(Future<OrderJson> Function() action) async {
+  /// Runs an order change and says how it went (SRS BR-040): [success] as a
+  /// toast, or a dialog that stays until closed if it failed.
+  Future<void> _runAction(
+    Future<OrderJson> Function() action, {
+    required String success,
+  }) async {
     setState(() => _acting = true);
     try {
       await action();
       await _loadOrder();
-      if (mounted) _showMessage('Order updated.');
+      if (mounted) AppFeedback.success(context, success);
     } on DioException catch (error) {
-      if (mounted) _showMessage(ApiException.fromDio(error).message);
+      if (mounted) {
+        AppFeedback.error(context, _plain(error), title: 'Order not updated');
+      }
     } catch (error) {
-      if (mounted) _showMessage('$error');
+      if (mounted) AppFeedback.error(context, error, title: 'Order not updated');
     } finally {
       if (mounted) setState(() => _acting = false);
     }
@@ -469,8 +488,9 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       text: _value(_order, ['total_amount', 'total', 'amount']),
     );
     final notesController = TextEditingController();
-    final result = await showDialog<String>(
+    return showDialogThenDispose<String>(
       context: context,
+      controllers: [amountController, notesController],
       builder: (context) => AlertDialog(
         title: const Text('Accept order'),
         content: Column(
@@ -502,15 +522,13 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
         ],
       ),
     );
-    amountController.dispose();
-    notesController.dispose();
-    return result;
   }
 
   Future<String?> _showTextDialog(String title, String label) async {
     final controller = TextEditingController();
-    final result = await showDialog<String>(
+    return showDialogThenDispose<String>(
       context: context,
+      controllers: [controller],
       builder: (context) => AlertDialog(
         title: Text(title),
         content: TextField(
@@ -529,13 +547,30 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
         ],
       ),
     );
-    controller.dispose();
-    return result;
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
+
+  /// A hint about what was entered or what is possible: nothing failed.
+  void _showMessage(String message) => AppFeedback.info(context, message);
+
+  /// This page's client reports failures in its own shape; this gives
+  /// [AppFeedback] what it needs to word them plainly: the server's reason for
+  /// a refusal, and no raw text for a dropped connection or a server fault.
+  static net.ApiException _plain(DioException error) {
+    final legacy = ApiException.fromDio(error);
+    return net.ApiException(
+      message: legacy.message,
+      statusCode: legacy.statusCode,
+      kind: switch (error.type) {
+        DioExceptionType.connectionTimeout ||
+        DioExceptionType.sendTimeout ||
+        DioExceptionType.receiveTimeout =>
+          net.ApiErrorKind.timeout,
+        DioExceptionType.connectionError => net.ApiErrorKind.network,
+        _ => legacy.statusCode != null
+            ? net.ApiErrorKind.http
+            : net.ApiErrorKind.unknown,
+      },
     );
   }
 

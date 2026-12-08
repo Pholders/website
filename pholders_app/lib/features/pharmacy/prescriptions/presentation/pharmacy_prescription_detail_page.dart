@@ -1,10 +1,13 @@
-﻿import 'package:flutter/material.dart';
+﻿import 'dart:async';
+
+import 'package:flutter/material.dart';
 import 'package:flutter_redux/flutter_redux.dart';
 import 'package:go_router/go_router.dart';
 import 'package:redux/redux.dart';
 
 import '../../../../app/app_state.dart';
 import '../../../../core/routing/app_routes.dart';
+import '../../../../shared/widgets/app_feedback.dart';
 import '../../dispensing_queue/data/models/claimed_prescription.dart';
 import '../../dispensing_queue/redux/dispensing_actions.dart';
 import '../../orders/data/models/pharmacy_order.dart';
@@ -308,6 +311,20 @@ class PharmacyPrescriptionDetailPage extends StatelessWidget {
         _ => 'Open the order',
       };
 
+  /// Confirms a dispense once it is saved. A failure is already shown on the
+  /// page, from the queue's error.
+  Future<void> _dispense(
+      BuildContext context, PharmacyScript row, _DetailViewModel vm) async {
+    try {
+      await vm.onDispense(row.id);
+    } catch (_) {
+      return;
+    }
+    if (!context.mounted) return;
+    AppFeedback.success(context,
+        '${row.script.number} dispensed to ${row.script.patientName}.');
+  }
+
   void _confirmDispense(
       BuildContext context, PharmacyScript row, _DetailViewModel vm) {
     showDialog<void>(
@@ -329,7 +346,7 @@ class PharmacyPrescriptionDetailPage extends StatelessWidget {
             style: FilledButton.styleFrom(backgroundColor: scriptTeal),
             onPressed: () {
               Navigator.of(dialogContext).pop();
-              vm.onDispense(row.id);
+              _dispense(context, row, vm);
             },
             child: const Text('Dispensed'),
           ),
@@ -448,8 +465,12 @@ class _DetailViewModel {
         store.dispatch(const LoadDispensingQueueAction());
         store.dispatch(const LoadPharmacyOrdersAction());
       },
-      onDispense: (prescriptionId) => store
-          .dispatch(DispensePrescriptionAction(prescriptionId: prescriptionId)),
+      onDispense: (prescriptionId) {
+        final done = Completer<void>();
+        store.dispatch(DispensePrescriptionAction(
+            prescriptionId: prescriptionId, result: done));
+        return done.future;
+      },
     );
   }
 
@@ -459,7 +480,7 @@ class _DetailViewModel {
   final String? error;
   final String? dispenseError;
   final VoidCallback onRefresh;
-  final void Function(int prescriptionId) onDispense;
+  final Future<void> Function(int prescriptionId) onDispense;
 
   @override
   bool operator ==(Object other) =>

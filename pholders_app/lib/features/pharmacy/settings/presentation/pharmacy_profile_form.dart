@@ -5,6 +5,7 @@ import '../../../../core/di/service_locator.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../shared/utils/responsive_helper.dart';
+import '../../../../shared/widgets/app_feedback.dart';
 import '../../../../shared/widgets/settings_sidebar.dart';
 import '../data/pharmacy_profile.dart';
 
@@ -13,7 +14,6 @@ const Color _tealBorder = Color(0xFF6DD0D8);
 const Color _textDark = Color(0xFF1F2937);
 const Color _textMuted = Color(0xFF6B7280);
 const Color _fieldBg = Color(0xFFE8F8F8);
-const Color _errorRed = Color(0xFFDC2626);
 
 /// One text box on a settings page, tied to a column of the pharmacy record.
 class ProfileField {
@@ -216,19 +216,13 @@ class _PharmacyProfileFormState extends State<PharmacyProfileForm> {
         _fill(saved);
         _saving = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Saved'),
-        backgroundColor: _teal,
-        behavior: SnackBarBehavior.floating,
-      ));
+      AppFeedback.success(context, 'Your pharmacy profile is saved');
     } catch (error) {
       if (!mounted) return;
       setState(() => _saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(_messageFor(error, 'Your changes were not saved.')),
-        backgroundColor: _errorRed,
-        behavior: SnackBarBehavior.floating,
-      ));
+      AppFeedback.error(
+          context, _messageFor(error, 'Your changes were not saved.'),
+          title: 'Profile not saved');
     }
   }
 

@@ -57,16 +57,19 @@ List<Middleware<AppState>> createDispensingMiddleware({
   ) async {
     try {
       await repository.dispense(action.prescriptionId, notes: action.notes);
-      // Dispensing moves it between both lists, so refetch rather than
-      // guessing what the server now holds.
-      await load(store);
     } on ApiException catch (e) {
       store.dispatch(DispenseFailedAction(
         prescriptionId: action.prescriptionId,
         errorMessage: e.message,
       ));
       await load(store);
+      action.result?.completeError(e);
+      return;
     }
+    // Dispensing moves it between both lists, so refetch rather than
+    // guessing what the server now holds. It is saved either way.
+    await load(store);
+    action.result?.complete();
   }
 
   void middleware(Store<AppState> store, dynamic action, NextDispatcher next) {

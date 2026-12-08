@@ -232,6 +232,33 @@ void main() {
       await tester.pump();
       expect(find.byKey(const ValueKey('script-dispensed')), findsOneWidget);
       expect(find.byKey(const ValueKey('script-dispense')), findsNothing);
+
+      // And once it is saved, the pharmacist is told it worked.
+      sent.result!.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('RX-1 dispensed to Naledi Khumalo.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 16));
+    });
+
+    testWidgets('a failed dispense is not reported as done', (tester) async {
+      await show(tester, const PharmacyPrescriptionDetailPage(prescriptionId: '1'));
+      store.dispatch(
+          DispensingQueueLoadedAction(awaiting: [_script(1)], dispensed: const []));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('script-dispense')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('script-dispense-confirm')));
+      await tester.pumpAndSettle();
+
+      final sent = seen.whereType<DispensePrescriptionAction>().single;
+      store.dispatch(const DispenseFailedAction(
+          prescriptionId: 1, errorMessage: 'This prescription has expired'));
+      sent.result!.completeError(Exception('expired'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.textContaining('dispensed to'), findsNothing);
+      expect(find.text('This prescription has expired'), findsOneWidget);
     });
 
     testWidgets('a failed dispense says why', (tester) async {
