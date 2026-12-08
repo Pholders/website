@@ -4,6 +4,7 @@
 /// All actions are plain Dart objects — no logic inside them.
 library;
 
+import 'dart:async';
 import 'dart:typed_data';
 
 import '../../features/auth/data/models/doctor.dart';
@@ -339,6 +340,7 @@ class UploadDoctorProfileImageAction {
     required this.bytes,
     required this.filename,
     required this.contentType,
+    this.result,
   });
 
   final Uint8List bytes;
@@ -346,6 +348,10 @@ class UploadDoctorProfileImageAction {
 
   /// A real image type — the server refuses `application/octet-stream`.
   final String contentType;
+
+  /// Completes once the new photo is stored, or with the error if it is not,
+  /// so the screen can confirm it (SRS BR-040).
+  final Completer<void>? result;
 }
 
 class UploadDoctorProfileImageFailedAction {

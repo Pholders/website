@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_redux/flutter_redux.dart';
 import 'package:redux/redux.dart';
@@ -402,13 +404,22 @@ class _ProfilePhotoState extends State<_ProfilePhoto> {
     });
 
     final asCutout = identical(send, cutout);
+    final done = Completer<void>();
     StoreProvider.of<AppState>(context).dispatch(
       UploadDoctorProfileImageAction(
         bytes: send,
         filename: asCutout ? '${_stem(file.name)}.png' : file.name,
         contentType: asCutout ? 'image/png' : contentType,
+        result: done,
       ),
     );
+    try {
+      await done.future;
+    } catch (_) {
+      // The profile form shows why.
+      return;
+    }
+    if (mounted) AppFeedback.success(context, 'Your profile photo is updated');
   }
 
   static String _stem(String filename) {

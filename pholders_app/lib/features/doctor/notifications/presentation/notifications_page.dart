@@ -73,8 +73,9 @@ class _DoctorNotificationsPageState extends State<DoctorNotificationsPage> {
   Future<void> _optimistic(
     List<DoctorNotification> Function(List<DoctorNotification>) change,
     Future<void> Function() save,
-    String failure,
-  ) async {
+    String failure, {
+    String? success,
+  }) async {
     final before = notifications;
     setState(() => notifications = change(notifications));
     _repo.unread.value = _unread;
@@ -85,7 +86,9 @@ class _DoctorNotificationsPageState extends State<DoctorNotificationsPage> {
       setState(() => notifications = before);
       _repo.unread.value = _unread;
       AppFeedback.error(context, e, title: failure);
+      return;
     }
+    if (success != null && mounted) AppFeedback.success(context, success);
   }
 
   void _setRead(DoctorNotification n, bool read) => _optimistic(
@@ -98,12 +101,14 @@ class _DoctorNotificationsPageState extends State<DoctorNotificationsPage> {
         (list) => list.where((x) => x.id != n.id).toList(),
         () => _repo.delete(n.id),
         'Could not delete the notification',
+        success: 'Notification deleted',
       );
 
   void _markAllAsRead() => _optimistic(
         (list) => [for (final x in list) x.copyWith(isRead: true)],
         _repo.markAllRead,
         'Could not mark them read',
+        success: 'All notifications marked as read',
       );
 
   @override

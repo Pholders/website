@@ -28,6 +28,7 @@ import 'package:pholders_app/features/pharmacy/dispensing_queue/data/dispensing_
 import 'package:pholders_app/features/pharmacy/dispensing_queue/redux/dispensing_middleware.dart';
 import 'package:pholders_app/features/pharmacy/orders/data/orders_repository.dart';
 import 'package:pholders_app/features/pharmacy/orders/redux/orders_middleware.dart';
+import 'package:pholders_app/shared/widgets/app_top_navbar.dart';
 import 'package:pholders_app/core/routing/app_router.dart';
 import 'package:pholders_app/shared/theme/app_theme.dart';
 import 'package:flutter_redux/flutter_redux.dart';
@@ -291,12 +292,41 @@ Future<void> _check(
         problems.add('${width.toInt()}px $route — never showed "$shown": '
             'the fake data did not reach the page');
       }
+      final misplaced = _bellOffEdge(tester, width);
+      if (misplaced != null) {
+        problems.add('${width.toInt()}px $route — $misplaced');
+      }
     }
     await tester.pumpWidget(const SizedBox());
     await _settle(tester);
   }
   tester.view.reset();
   expect(problems, isEmpty, reason: '\n${problems.join('\n')}\n');
+}
+
+/// The top bar's bell belongs against its right margin: 38px on a desktop,
+/// 12px on a phone, plus the bell's own 8px of padding. A Flexible title
+/// beside a Spacer once left it in the middle of the bar. Returns what is
+/// wrong, or null.
+String? _bellOffEdge(WidgetTester tester, double width) {
+  final bar = find.byType(AppTopNavbar);
+  final bell = find.descendant(
+    of: bar,
+    matching: find.byWidgetPredicate((w) =>
+        w is Image &&
+        w.image is AssetImage &&
+        (w.image as AssetImage).assetName == 'assets/bell-icon.png'),
+  );
+  if (bar.evaluate().isEmpty || bell.evaluate().isEmpty) return null;
+  // The doctor's desktop view is scaled to the window: measure in the bar's
+  // own pixels.
+  final scale = (tester.getTopRight(bar).dx - tester.getTopLeft(bar).dx) /
+      tester.getSize(bar).width;
+  final gap = (tester.getTopRight(bar).dx - tester.getTopRight(bell).dx) / scale;
+  final want = (width < 768 ? 12 : 38) + 8;
+  if ((gap - want).abs() <= 1) return null;
+  return 'the bell is ${gap.round()}px from the right edge of the top bar, '
+      'not $want';
 }
 
 /// Tests draw every character as a full square, about twice as wide as real

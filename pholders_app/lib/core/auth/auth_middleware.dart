@@ -396,9 +396,11 @@ List<Middleware<AppState>> createAuthMiddleware({
       // the store.
       final doctor = await doctorAuth.fetchProfile();
       store.dispatch(DoctorProfileLoadedAction(doctor: doctor));
+      action.result?.complete();
     } on ApiException catch (e) {
       store.dispatch(
           UploadDoctorProfileImageFailedAction(errorMessage: e.message));
+      action.result?.completeError(e);
     }
   }
 

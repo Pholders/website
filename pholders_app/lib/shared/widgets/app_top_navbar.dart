@@ -80,7 +80,7 @@ class AppTopNavbar extends StatelessWidget implements PreferredSizeWidget {
         color: AppTheme.surface,
       ),
       padding: compact
-          ? const EdgeInsets.only(left: 4, right: 8)
+          ? const EdgeInsets.only(left: 4, right: 12)
           : const EdgeInsets.only(left: 32, right: 38),
       child: Row(
         children: [
@@ -101,7 +101,7 @@ class AppTopNavbar extends StatelessWidget implements PreferredSizeWidget {
               Expanded(child: _DoctorSearchField(query: query, compact: true))
             else
               Expanded(child: title),
-            const SizedBox(width: 4),
+            const SizedBox(width: 8),
           ] else ...[
             // Breadcrumb
             const Text(
@@ -111,9 +111,11 @@ class AppTopNavbar extends StatelessWidget implements PreferredSizeWidget {
             const SizedBox(width: 4),
             const Icon(Icons.chevron_right, size: 20, color: Color(0xFF8A8A8A)),
             const SizedBox(width: 6),
-            Flexible(child: title),
-
-            const Spacer(),
+            // The title takes the free space, which keeps the search and the
+            // bell against the right margin. A Flexible title beside a Spacer
+            // split that space in half, and left the bell mid-bar.
+            Expanded(child: title),
+            const SizedBox(width: 24),
 
             // A search box that searched nothing: it was drawn as text, not a
             // field. Doctors search on the pages that have something to search
