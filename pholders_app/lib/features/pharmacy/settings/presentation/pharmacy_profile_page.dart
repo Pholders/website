@@ -6,9 +6,10 @@ import 'pharmacy_profile_form.dart';
 
 /// Personal and pharmacy details on one page, saved to the server.
 class PharmacyProfilePage extends StatelessWidget {
-  const PharmacyProfilePage({super.key, this.repository});
+  const PharmacyProfilePage({super.key, this.repository, this.pickLogo});
 
   final PharmacyProfileRepository? repository;
+  final LogoPicker? pickLogo;
 
   @override
   Widget build(BuildContext context) {
@@ -16,6 +17,8 @@ class PharmacyProfilePage extends StatelessWidget {
       title: 'Pharmacy Profile',
       selectedItemId: 'profile',
       repository: repository,
+      pickLogo: pickLogo,
+      includeLogo: true,
       sections: const [
         ProfileSection('Personal Information', [
           ProfileField('first_name', 'First Name', required: true),

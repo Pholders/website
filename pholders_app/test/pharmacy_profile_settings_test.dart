@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pholders_app/core/network/api_exception.dart';
@@ -5,6 +7,7 @@ import 'package:pholders_app/features/pharmacy/settings/data/pharmacy_profile.da
 import 'package:pholders_app/features/pharmacy/settings/presentation/pharmacy_details_page.dart';
 import 'package:pholders_app/features/pharmacy/settings/presentation/pharmacy_personal_info_page.dart';
 import 'package:pholders_app/features/pharmacy/settings/presentation/pharmacy_professional_page.dart';
+import 'package:pholders_app/features/pharmacy/settings/presentation/pharmacy_profile_form.dart';
 
 /// Stands in for the server: keeps the record, so what a page saves is what
 /// the next page to open reads.
@@ -24,6 +27,28 @@ class _FakeRepo implements PharmacyProfileRepository {
     saves.add(changes);
     record.addAll(changes);
     return PharmacyProfile({...record});
+  }
+
+  final uploads = <(String, String, int)>[];
+  Object? failUploadWith;
+  int removals = 0;
+
+  @override
+  Future<String?> uploadLogo({
+    required Uint8List bytes,
+    required String filename,
+    required String contentType,
+  }) async {
+    if (failUploadWith != null) throw failUploadWith!;
+    uploads.add((filename, contentType, bytes.length));
+    return record['profile_image'] =
+        'http://api.example.test/api/users/pharmacy/logos/logo-ab12.png';
+  }
+
+  @override
+  Future<void> removeLogo() async {
+    removals++;
+    record['profile_image'] = null;
   }
 }
 
@@ -201,5 +226,97 @@ void main() {
 
     expect(repo.saves.single['delivery_available'], isFalse);
     expect(repo.saves.single['delivery_radius'], isNull);
+  });
+
+  group('the logo', () {
+    LogoPicker picks(String name, int size) =>
+        () async => (bytes: Uint8List(size), name: name);
+
+    Finder upload() => find.byKey(const ValueKey('pharmacy-logo-upload'));
+    Finder remove() => find.byKey(const ValueKey('pharmacy-logo-remove'));
+
+    testWidgets('with none, it offers an upload and nothing to remove',
+        (tester) async {
+      await _show(tester, PharmacyDetailsPage(repository: _FakeRepo(_live())));
+      expect(find.byKey(const ValueKey('pharmacy-logo')), findsOneWidget);
+      expect(find.byIcon(Icons.storefront_outlined), findsOneWidget);
+      expect(find.text('Upload logo'), findsOneWidget);
+      expect(remove(), findsNothing);
+    });
+
+    testWidgets('a chosen image uploads at once and shows', (tester) async {
+      final repo = _FakeRepo(_live());
+      await _show(tester, PharmacyDetailsPage(
+          repository: repo, pickLogo: picks('Logo.PNG', 2048)));
+      await tester.tap(upload());
+      await tester.pumpAndSettle();
+
+      expect(repo.uploads.single, ('Logo.PNG', 'image/png', 2048));
+      // Uploading is not a profile save.
+      expect(repo.saves, isEmpty);
+      expect(find.text('Change logo'), findsOneWidget);
+      expect(remove(), findsOneWidget);
+      final image = tester.widget<Image>(find.descendant(
+          of: find.byKey(const ValueKey('pharmacy-logo')),
+          matching: find.byType(Image)));
+      // Asked for over https, which is all an https page will load.
+      expect((image.image as NetworkImage).url,
+          'https://api.example.test/api/users/pharmacy/logos/logo-ab12.png');
+    });
+
+    testWidgets('an image over 5MB is refused before it is sent',
+        (tester) async {
+      final repo = _FakeRepo(_live());
+      await _show(tester, PharmacyDetailsPage(
+          repository: repo, pickLogo: picks('big.jpg', 6 * 1024 * 1024)));
+      await tester.tap(upload());
+      await tester.pumpAndSettle();
+      expect(repo.uploads, isEmpty);
+      expect(find.text('That image is 6.0MB. The limit is 5MB.'),
+          findsOneWidget);
+    });
+
+    testWidgets('a file that is not JPEG, PNG or WEBP is refused',
+        (tester) async {
+      final repo = _FakeRepo(_live());
+      await _show(tester, PharmacyDetailsPage(
+          repository: repo, pickLogo: picks('logo.gif', 100)));
+      await tester.tap(upload());
+      await tester.pumpAndSettle();
+      expect(repo.uploads, isEmpty);
+      expect(find.text('Choose a JPEG, PNG or WEBP image.'), findsOneWidget);
+    });
+
+    testWidgets("the server's refusal is shown", (tester) async {
+      final repo = _FakeRepo(_live())
+        ..failUploadWith = const ApiException(
+            message: 'The logo is too large. The limit is 5 MB.',
+            statusCode: 413);
+      await _show(tester, PharmacyDetailsPage(
+          repository: repo, pickLogo: picks('logo.webp', 100)));
+      await tester.tap(upload());
+      await tester.pumpAndSettle();
+      expect(find.text('The logo is too large. The limit is 5 MB.'),
+          findsOneWidget);
+      expect(find.text('Upload logo'), findsOneWidget);
+    });
+
+    testWidgets('a logo can be removed', (tester) async {
+      final repo = _FakeRepo(_live()
+        ..['profile_image'] = 'https://api.example.test/logos/old-1.png');
+      await _show(tester, PharmacyDetailsPage(repository: repo));
+      expect(find.text('Change logo'), findsOneWidget);
+      await tester.tap(remove());
+      await tester.pumpAndSettle();
+      expect(repo.removals, 1);
+      expect(find.text('Upload logo'), findsOneWidget);
+      expect(remove(), findsNothing);
+    });
+
+    testWidgets('personal information has no logo', (tester) async {
+      await _show(
+          tester, PharmacyPersonalInfoPage(repository: _FakeRepo(_live())));
+      expect(find.byKey(const ValueKey('pharmacy-logo')), findsNothing);
+    });
   });
 }

@@ -5,9 +5,10 @@ import 'pharmacy_profile_form.dart';
 
 /// The pharmacy's name and where it is, saved to the server.
 class PharmacyDetailsPage extends StatelessWidget {
-  const PharmacyDetailsPage({super.key, this.repository});
+  const PharmacyDetailsPage({super.key, this.repository, this.pickLogo});
 
   final PharmacyProfileRepository? repository;
+  final LogoPicker? pickLogo;
 
   @override
   Widget build(BuildContext context) {
@@ -15,6 +16,8 @@ class PharmacyDetailsPage extends StatelessWidget {
       title: 'Pharmacy Details',
       selectedItemId: 'pharmacy_details',
       repository: repository,
+      pickLogo: pickLogo,
+      includeLogo: true,
       sections: pharmacyDetailsSections,
     );
   }
