@@ -6,6 +6,7 @@ import 'package:pholders_app/app/app_reducer.dart';
 import 'package:pholders_app/app/app_state.dart';
 import 'package:pholders_app/core/routing/app_routes.dart';
 import 'package:pholders_app/shared/theme/app_theme.dart';
+import 'package:pholders_app/shared/utils/local_prefs.dart';
 import 'package:pholders_app/shared/widgets/pharmacy_sidebar.dart';
 import 'package:pholders_app/shared/widgets/shell_layout.dart';
 import 'package:redux/redux.dart';
@@ -13,6 +14,9 @@ import 'package:redux/redux.dart';
 /// The pharmacy's sidebar folded to icons on every settings page, and had no
 /// way to fold or unfold it by hand.
 void main() {
+  // The choice is kept between visits: start each test without one.
+  setUp(() => writeLocalPref(ShellLayout.sidebarCollapsedKey, null));
+
   Future<GoRouter> show(WidgetTester tester, String start,
       {double width = 1440}) async {
     tester.view.physicalSize = Size(width, 1000);
@@ -76,6 +80,33 @@ void main() {
     router.go(AppRoutes.pharmacySettings);
     await tester.pumpAndSettle();
     expect(sidebarWidth(tester), AppTheme.sidebarRailWidth);
+  });
+
+  testWidgets('the choice holds after a reload', (tester) async {
+    await show(tester, AppRoutes.pharmacySettings);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    // A reload: the whole app built again from nothing.
+    await tester.pumpWidget(const SizedBox());
+    await show(tester, AppRoutes.pharmacySettings);
+    expect(sidebarWidth(tester), AppTheme.sidebarRailWidth);
+
+    // And expanding it again holds too.
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox());
+    await show(tester, AppRoutes.pharmacyDashboard);
+    expect(sidebarWidth(tester), AppTheme.sidebarWidth);
+  });
+
+  testWidgets('a tablet expanded by hand stays expanded after a reload',
+      (tester) async {
+    await show(tester, AppRoutes.pharmacyDashboard, width: 900);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox());
+    await show(tester, AppRoutes.pharmacyDashboard, width: 900);
+    expect(sidebarWidth(tester), AppTheme.sidebarWidth);
   });
 
   testWidgets('on a tablet it starts as icons and can be expanded',

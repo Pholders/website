@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../shared/constants/app_constants.dart';
 import '../theme/app_theme.dart';
+import '../utils/local_prefs.dart';
 import '../utils/responsive_helper.dart';
 import 'app_sidebar.dart';
 import 'app_top_navbar.dart';
@@ -27,6 +28,9 @@ class ShellLayout extends StatefulWidget {
   });
   final String role;
   final Widget child;
+
+  /// Where this browser keeps whether the pharmacy's sidebar is collapsed.
+  static const sidebarCollapsedKey = 'pholders.sidebar.collapsed';
 
   /// The Figma frame the doctor pages are drawn on.
   static const Size designFrame = Size(1440, 1024);
@@ -87,10 +91,20 @@ class _ShellLayoutState extends State<ShellLayout> {
     return location.contains('/settings');
   }
 
-  /// The pharmacy's choice from the sidebar's collapse button, kept while
-  /// moving between pages. Null until they press it: then the sidebar is
-  /// expanded on a desktop and collapsed on a tablet.
-  bool? _pharmacyCollapsed;
+  /// The pharmacy's choice from the sidebar's collapse button, kept in this
+  /// browser so it holds after a reload. Null until they press it: then the
+  /// sidebar is expanded on a desktop and collapsed on a tablet.
+  bool? _pharmacyCollapsed =
+      switch (readLocalPref(ShellLayout.sidebarCollapsedKey)) {
+    '1' => true,
+    '0' => false,
+    _ => null,
+  };
+
+  void _setPharmacyCollapsed(bool value) {
+    setState(() => _pharmacyCollapsed = value);
+    writeLocalPref(ShellLayout.sidebarCollapsedKey, value ? '1' : '0');
+  }
 
   Widget _buildSidebar({
     required bool collapsed,
@@ -104,7 +118,7 @@ class _ShellLayoutState extends State<ShellLayout> {
       return PharmacySidebar(
         collapsed: folded,
         onToggleCollapsed: canCollapse
-            ? () => setState(() => _pharmacyCollapsed = !folded)
+            ? () => _setPharmacyCollapsed(!folded)
             : null,
       );
     }
