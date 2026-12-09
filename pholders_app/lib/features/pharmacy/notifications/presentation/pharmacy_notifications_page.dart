@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -8,9 +10,13 @@ import '../../../../shared/theme/app_theme.dart';
 import '../../../../shared/widgets/app_feedback.dart';
 import '../../../doctor/notifications/data/doctor_notifications_repository.dart';
 import '../data/pharmacy_notifications_repository.dart';
+import '../../../../shared/widgets/logo_loader.dart';
+import '../../../../shared/widgets/page_search_field.dart';
 
-/// The pharmacy's notifications: new orders to review and cancelled ones, from
-/// /users/pharmacy/notifications.
+/// The pharmacy's notifications, from /users/pharmacy/notifications: orders
+/// to review and cancelled ones, prescriptions patients ask it to dispense,
+/// and changes to its compliance standing. New ones arrive over the socket
+/// while the page is open.
 ///
 /// It used to show seven invented notifications ("Prescription order from
 /// Dr. Smith", a counterfeit-medicine alert, a maintenance window), and
@@ -34,10 +40,23 @@ class _PharmacyNotificationsPageState extends State<PharmacyNotificationsPage> {
   String selectedFilter = 'all';
   int? expandedNotificationId;
 
+  StreamSubscription<DoctorNotification>? _arrivals;
+
   @override
   void initState() {
     super.initState();
     _load();
+    // One that happens while the page is open goes to the top of the list.
+    _arrivals = _repo.arrived.listen((n) {
+      if (!mounted || notifications.any((x) => x.id == n.id)) return;
+      setState(() => notifications = [n, ...notifications]);
+    });
+  }
+
+  @override
+  void dispose() {
+    _arrivals?.cancel();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -63,10 +82,18 @@ class _PharmacyNotificationsPageState extends State<PharmacyNotificationsPage> {
 
   int get _unread => notifications.where((n) => !n.isRead).length;
 
+  /// What the search box holds: it narrows the open filter's list.
+  String _query = '';
+
   List<DoctorNotification> get filteredNotifications {
-    if (selectedFilter == 'all') return notifications;
-    if (selectedFilter == 'unread') return notifications.where((n) => !n.isRead).toList();
-    return notifications.where((n) => n.kind.name == selectedFilter).toList();
+    final shown = switch (selectedFilter) {
+      'all' => notifications,
+      'unread' => notifications.where((n) => !n.isRead),
+      _ => notifications.where((n) => n.kind.name == selectedFilter),
+    };
+    return shown
+        .where((n) => matchesSearch(_query, [n.title, n.message]))
+        .toList();
   }
 
   /// Applies [change] at once, saves it, and puts the list back with a
@@ -114,14 +141,23 @@ class _PharmacyNotificationsPageState extends State<PharmacyNotificationsPage> {
         success: 'All notifications marked as read',
       );
 
-  /// Where a notification's button goes: the order it is about.
+  /// Where a notification's button goes: the order it is about, or the
+  /// prescriptions a claim joins. A routed script may not be claimed yet, so
+  /// a claim opens the list rather than one script that may not be in it.
+  /// A compliance notice has nowhere in the app to go yet.
   (String, String)? _action(DoctorNotification n) {
     final orderId = n.data['orderId'];
-    if (n.kind != NotificationKind.order || orderId == null) return null;
-    return (
-      'View order',
-      AppRoutes.pharmacyOrderDetail.replaceFirst(':orderId', '$orderId'),
-    );
+    return switch (n.kind) {
+      NotificationKind.order when orderId != null => (
+          'View order',
+          AppRoutes.pharmacyOrderDetail.replaceFirst(':orderId', '$orderId'),
+        ),
+      NotificationKind.claim => (
+          'View prescriptions',
+          AppRoutes.pharmacyPrescriptions,
+        ),
+      _ => null,
+    };
   }
 
   @override
@@ -144,7 +180,7 @@ class _PharmacyNotificationsPageState extends State<PharmacyNotificationsPage> {
                     if (_loading)
                       const Padding(
                         padding: EdgeInsets.only(top: 40),
-                        child: Center(child: CircularProgressIndicator()),
+                        child: Center(child: LogoLoader()),
                       )
                     else if (_error != null)
                       _buildError()
@@ -278,7 +314,20 @@ class _PharmacyNotificationsPageState extends State<PharmacyNotificationsPage> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    _buildFilterChips(),
+                    Row(
+                      children: [
+                        Expanded(child: _buildFilterChips()),
+                        const SizedBox(width: 12),
+                        PageSearchField(
+                          key: const ValueKey('notifications-search'),
+                          hint: 'Search notifications',
+                          width: MediaQuery.sizeOf(context).width < 700
+                              ? 170
+                              : 260,
+                          onChanged: (q) => setState(() => _query = q),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -294,6 +343,8 @@ class _PharmacyNotificationsPageState extends State<PharmacyNotificationsPage> {
       ('all', 'All'),
       ('unread', 'Unread'),
       ('order', 'Orders'),
+      ('claim', 'Claims'),
+      ('compliance', 'Compliance'),
     ];
 
     return SingleChildScrollView(
@@ -534,12 +585,17 @@ class _PharmacyNotificationsPageState extends State<PharmacyNotificationsPage> {
           ),
           const SizedBox(height: 16),
           Text(
-            'No notifications yet',
+            _query.trim().isNotEmpty
+                ? 'No notifications match "${_query.trim()}"'
+                : 'No notifications yet',
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 8),
           Text(
-            'You are told here when a patient sends you an order, or cancels one.',
+            _query.trim().isNotEmpty
+                ? 'Try other words, or clear the search.'
+                : 'You are told here when a patient sends you an order, '
+                    'cancels one or asks you to dispense a prescription.',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: AppTheme.textSecondary,
             ),
@@ -571,17 +627,23 @@ class _PharmacyNotificationsPageState extends State<PharmacyNotificationsPage> {
     );
   }
 
-  Color _getNotificationTypeColor(DoctorNotification n) {
-    if (n.kind != NotificationKind.order) return AppTheme.primary;
-    return n.data['status'] == 'cancelled' ? AppTheme.error : AppTheme.secondary;
-  }
+  Color _getNotificationTypeColor(DoctorNotification n) => switch (n.kind) {
+        NotificationKind.order => n.data['status'] == 'cancelled'
+            ? AppTheme.error
+            : AppTheme.secondary,
+        NotificationKind.compliance =>
+          n.data['suspended'] == true ? AppTheme.error : AppTheme.warning,
+        _ => AppTheme.primary,
+      };
 
-  IconData _getNotificationTypeIcon(DoctorNotification n) {
-    if (n.kind != NotificationKind.order) return Icons.info;
-    return n.data['status'] == 'cancelled'
-        ? Icons.remove_shopping_cart_outlined
-        : Icons.shopping_cart;
-  }
+  IconData _getNotificationTypeIcon(DoctorNotification n) => switch (n.kind) {
+        NotificationKind.order => n.data['status'] == 'cancelled'
+            ? Icons.remove_shopping_cart_outlined
+            : Icons.shopping_cart,
+        NotificationKind.claim => Icons.medication,
+        NotificationKind.compliance => Icons.verified_user_outlined,
+        _ => Icons.info,
+      };
 
   String _formatTimestamp(DateTime timestamp) {
     final now = DateTime.now();

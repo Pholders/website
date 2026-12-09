@@ -32,10 +32,14 @@ class SettingsContentCard extends StatelessWidget {
     this.padding = const EdgeInsets.fromLTRB(28, 24, 28, 24),
     this.framed = true,
     this.onBack,
+    this.trailing,
   });
 
   final String title;
   final List<Widget> children;
+
+  /// Shown at the right of the title, such as a Save button.
+  final Widget? trailing;
   final bool showEdit;
   final EdgeInsets padding;
 
@@ -69,6 +73,7 @@ class SettingsContentCard extends StatelessWidget {
                 title: title,
                 showEdit: showEdit,
                 onBack: onBack,
+                trailing: trailing,
                 showBack: framed || onBack != null),
             const SettingsDivider(),
             const SizedBox(height: 18),
@@ -87,12 +92,14 @@ class SettingsCardHeader extends StatelessWidget {
     this.showEdit = true,
     this.onBack,
     this.showBack = true,
+    this.trailing,
   });
 
   final String title;
   final bool showEdit;
   final VoidCallback? onBack;
   final bool showBack;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -112,15 +119,17 @@ class SettingsCardHeader extends StatelessWidget {
             ),
           const SizedBox(width: 14),
         ],
-        Text(
-          title,
-          style: TextStyle(
-            fontSize: onBack == null ? 17 : 20,
-            fontWeight: FontWeight.w500,
-            color: SettingsShell.text,
+        Expanded(
+          child: Text(
+            title,
+            style: TextStyle(
+              fontSize: onBack == null ? 17 : 20,
+              fontWeight: FontWeight.w500,
+              color: SettingsShell.text,
+            ),
           ),
         ),
-        const Spacer(),
+        if (trailing != null) trailing!,
         if (showEdit)
           const Icon(
             Icons.edit_outlined,

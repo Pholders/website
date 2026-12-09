@@ -14,6 +14,7 @@ import '../../appointments/redux/appointments_actions.dart';
 import '../../dashboard/data/dashboard_summary.dart' as summary;
 import '../data/doctor_patient.dart';
 import 'patient_table.dart';
+import '../../../../shared/widgets/logo_loader.dart';
 
 // ─── Colours ─────────────────────────────────────────────────────────────────
 class AppColors {
@@ -219,7 +220,7 @@ class _PatientsViewState extends State<_PatientsView> {
       );
     } else if (!vm.hasLoaded && vm.isLoading) {
       body =
-          const Center(child: CircularProgressIndicator(color: AppColors.teal));
+          const Center(child: LogoLoader());
     } else if (vm.patients.isEmpty) {
       body = const _Notice(
         icon: Icons.people_outline,

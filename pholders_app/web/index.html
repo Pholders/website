@@ -105,8 +105,60 @@
       return new Uint8Array(await blob.arrayBuffer());
     };
   </script>
+  <!--
+    The loader shown while Flutter downloads and starts, which can take a few
+    seconds on a slow connection: the logo in a turning ring, drawn to match
+    the Flutter splash (lib/shared/widgets/splash_view.dart) so the hand-over
+    does not jump. It fades out on Flutter's first frame.
+  -->
+  <style>
+    #app-loader {
+      position: fixed; inset: 0; z-index: 9999;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: #fff;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      transition: opacity 300ms ease;
+    }
+    #app-loader.done { opacity: 0; pointer-events: none; }
+    #app-loader .ring {
+      position: relative; width: 150px; height: 150px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #app-loader .ring::before {
+      content: ""; position: absolute; inset: 0; box-sizing: border-box;
+      border-radius: 50%;
+      border: 5px solid #DDF1F2; border-top-color: #309CA3;
+      animation: app-loader-spin 1s linear infinite;
+    }
+    #app-loader img { width: 84px; height: 84px; object-fit: contain; }
+    #app-loader .name {
+      margin-top: 28px; font-size: 32px; font-weight: 700;
+      color: #309CA3; letter-spacing: 4px;
+    }
+    #app-loader .tagline {
+      margin-top: 8px; font-size: 11px; font-weight: 700;
+      color: #FF181C; letter-spacing: 2px;
+    }
+    @keyframes app-loader-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) {
+      #app-loader .ring::before { animation-duration: 3s; }
+    }
+  </style>
 </head>
 <body>
+  <div id="app-loader" role="progressbar" aria-label="Loading PHolders">
+    <div class="ring"><img src="loader-logo.png" alt=""></div>
+    <div class="name">PHOLDERS</div>
+    <div class="tagline">HEALTHCARE THAT WORKS FOR YOU</div>
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var loader = document.getElementById('app-loader');
+      if (!loader) return;
+      loader.classList.add('done');
+      setTimeout(function () { loader.remove(); }, 400);
+    }, { once: true });
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

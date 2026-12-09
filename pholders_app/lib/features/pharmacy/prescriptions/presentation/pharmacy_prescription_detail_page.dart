@@ -7,6 +7,7 @@ import 'package:redux/redux.dart';
 
 import '../../../../app/app_state.dart';
 import '../../../../core/routing/app_routes.dart';
+import '../../../../shared/utils/responsive_helper.dart';
 import '../../../../shared/widgets/app_feedback.dart';
 import '../../dispensing_queue/data/models/claimed_prescription.dart';
 import '../../dispensing_queue/redux/dispensing_actions.dart';
@@ -15,12 +16,16 @@ import '../../orders/redux/orders_actions.dart';
 import '../data/pharmacy_script.dart';
 import 'pharmacy_prescriptions_page.dart' show dayMonth;
 import 'script_widgets.dart';
+import '../../../../shared/widgets/logo_loader.dart';
 
 /// One claimed script: who it is for, what to give them, how they pay and
 /// whether they collect or want it delivered, and the step it is at.
 ///
 /// Marking it dispensed here is the "processed" step. Accepting the order
 /// and marking it ready happen on the order, which this page links to.
+///
+/// It is not a page of its own: Prescriptions shows it in place of its
+/// table when a script is opened, with the script's steps on its track.
 class PharmacyPrescriptionDetailPage extends StatelessWidget {
   const PharmacyPrescriptionDetailPage({
     super.key,
@@ -44,41 +49,9 @@ class PharmacyPrescriptionDetailPage extends StatelessWidget {
           store.dispatch(const LoadPharmacyOrdersAction());
         }
       },
-      builder: (context, vm) => Scaffold(
-        backgroundColor: const Color(0xFFE8F8F8),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _backLink(context),
-              const SizedBox(height: 12),
-              _body(context, vm),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _backLink(BuildContext context) {
-    return InkWell(
-      onTap: () => context.go(AppRoutes.pharmacyPrescriptions),
-      borderRadius: BorderRadius.circular(20),
-      child: const Padding(
-        padding: EdgeInsets.symmetric(vertical: 4),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.arrow_back, size: 18, color: scriptTeal),
-            SizedBox(width: 6),
-            Text(
-              'Prescriptions',
-              style: TextStyle(fontSize: 13, color: scriptTeal),
-            ),
-          ],
-        ),
-      ),
+      // Laid out as an order's details are: the way back and the patient's
+      // name are in the Prescriptions heading; only the details scroll.
+      builder: (context, vm) => _body(context, vm),
     );
   }
 
@@ -87,134 +60,154 @@ class PharmacyPrescriptionDetailPage extends StatelessWidget {
     if (row == null) {
       if (!vm.loaded) {
         return vm.error != null
-            ? _notice(vm.error!, retry: vm.onRefresh)
-            : const Padding(
-                padding: EdgeInsets.all(48),
-                child: Center(
-                    child: CircularProgressIndicator(color: scriptTeal)),
-              );
+            ? Align(
+                alignment: Alignment.topLeft,
+                child: _notice(vm.error!, retry: vm.onRefresh))
+            : const Center(child: LogoLoader());
       }
-      return _notice(
-          'This script is not among the ones claimed for this pharmacy.');
+      return Align(
+        alignment: Alignment.topLeft,
+        child: _notice(
+            'This script is not among the ones claimed for this pharmacy.'),
+      );
     }
 
-    final script = row.script;
-    final order = row.order;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _header(row),
-        const SizedBox(height: 16),
-        Wrap(
-          spacing: 16,
-          runSpacing: 16,
-          children: [
-            _section('Patient', [
-              _line('Name', script.patientName),
-              _line('Email', script.patientEmail ?? '—'),
-              _line('Phone', script.patientPhone ?? '—'),
-            ]),
-            _section('Collection and payment', [
-              if (order == null)
-                const Text(
-                  'No order was placed with this claim.',
-                  style: TextStyle(fontSize: 13, color: scriptTextMuted),
-                )
-              else ...[
-                _line('Payment',
-                    order.isMedicalAid ? 'Medical aid' : 'Self-pay'),
-                _line('Getting it',
-                    order.isDelivery ? 'Delivery' : 'Collect in store'),
-                _line('Order', '${order.reference} · ${order.status.label}'),
-                _line('Patient pays', order.dueLabel),
-              ],
-            ]),
-          ],
-        ),
-        const SizedBox(height: 16),
-        _medicines(script),
-        const SizedBox(height: 16),
-        _actions(context, row, vm),
+        if (row.stage == ScriptStage.closed) ...[
+          _closedNotice(row),
+          const SizedBox(height: 12),
+        ],
+        Expanded(child: _detailCard(context, row, vm)),
       ],
     );
   }
 
-  Widget _header(PharmacyScript row) {
-    final claimed = row.script.claimedAt?.toLocal();
+  /// A closed script says what happened to its order. Its steps are on
+  /// the Prescriptions track.
+  Widget _closedNotice(PharmacyScript row) {
+    return Container(
+      key: const ValueKey('script-closed'),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFEE2E2),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        'The order for this script was '
+        '${row.order?.status.label.toLowerCase() ?? 'closed'}.',
+        style: const TextStyle(fontSize: 13, color: Color(0xFF991B1B)),
+      ),
+    );
+  }
+
+  /// The white card with the teal edge. It fills the space it is given and
+  /// the details scroll inside it; each section shows only when the script
+  /// has something for it.
+  Widget _detailCard(
+      BuildContext context, PharmacyScript row, _DetailViewModel vm) {
+    final pad = ResponsiveHelper.isMobile(context) ? 14.0 : 24.0;
+    final script = row.script;
+    final order = row.order;
+    final claimed = script.claimedAt?.toLocal();
+    final dispensedAt = script.dispensedAt?.toLocal();
     final lastUpdate = row.lastUpdateSent;
-    return _card(
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  row.script.number,
-                  key: const ValueKey('script-number'),
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    color: scriptTextDark,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  [
-                    if (claimed != null) 'Claimed ${dayMonth(claimed)}',
-                    if (row.script.diagnosis != null) row.script.diagnosis!,
-                  ].join(' · '),
-                  style:
-                      const TextStyle(fontSize: 13, color: scriptTextMuted),
-                ),
-              ],
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
+    final patient = [
+      ('Name', script.patientName),
+      ('Email', script.patientEmail ?? ''),
+      ('Phone', script.patientPhone ?? ''),
+    ].where((field) => field.$2.trim().isNotEmpty).toList();
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(25),
+      child: Container(
+        width: double.infinity,
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(left: BorderSide(color: scriptAqua, width: 11)),
+        ),
+        child: SingleChildScrollView(
+          key: const ValueKey('script-details-scroll'),
+          padding: EdgeInsets.all(pad),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              StageBadge(stage: row.stage),
-              if (lastUpdate != null) ...[
-                const SizedBox(height: 8),
-                Row(
-                  key: const ValueKey('patient-notified'),
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    PatientNotifiedBell(lastUpdate: lastUpdate),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Patient notified: $lastUpdate',
-                      style: const TextStyle(
-                          fontSize: 12, color: scriptTextMuted),
+              // What the script is and where it stands.
+              Wrap(
+                spacing: 16,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (claimed != null)
+                    Text('Claimed ${dayMonth(claimed)}',
+                        style: const TextStyle(
+                            fontSize: 12, color: scriptTextMuted)),
+                  if (dispensedAt != null)
+                    Text('Dispensed ${dayMonth(dispensedAt)}',
+                        style: const TextStyle(
+                            fontSize: 12, color: scriptTextMuted)),
+                  StageBadge(stage: row.stage),
+                  if (lastUpdate != null)
+                    Row(
+                      key: const ValueKey('patient-notified'),
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        PatientNotifiedBell(lastUpdate: lastUpdate),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Patient notified: $lastUpdate',
+                          style: const TextStyle(
+                              fontSize: 12, color: scriptTextMuted),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                ],
+              ),
+              for (final section in <Widget?>[
+                _section('Prescription', [
+                  _field('Script', script.number, key: 'script-number'),
+                  if (script.diagnosis != null)
+                    _field('Diagnosis', script.diagnosis!),
+                ]),
+                if (patient.isNotEmpty)
+                  _section('Patient Information', [
+                    for (final (label, value) in patient) _field(label, value),
+                  ]),
+                _section('Prescription Actions', [_actions(context, row, vm)]),
+                if (script.medicines.isNotEmpty) _medicines(script),
+                if (order != null)
+                  _section('Collection and Payment', [
+                    _field('Payment',
+                        order.isMedicalAid ? 'Medical aid' : 'Self-pay'),
+                    _field('Getting it',
+                        order.isDelivery ? 'Delivery' : 'Collect in store'),
+                    _field('Order', '${order.reference} · ${order.status.label}'),
+                    _field('Patient pays', order.dueLabel),
+                  ]),
+              ].whereType<Widget>()) ...[
+                const SizedBox(height: 24),
+                section,
               ],
             ],
           ),
-        ],
+        ),
       ),
     );
   }
 
   Widget _medicines(ClaimedPrescription script) {
-    return _card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Medicines',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: scriptTextDark,
-            ),
-          ),
-          const SizedBox(height: 10),
-          if (script.medicines.isEmpty)
-            const Text('No medicines listed.',
-                style: TextStyle(fontSize: 13, color: scriptTextMuted))
-          else
+    return _section('Medicines', [
+      Container(
+        decoration: BoxDecoration(
+          color: _fieldBg,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             for (final medicine in script.medicines)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
@@ -234,7 +227,7 @@ class PharmacyPrescriptionDetailPage extends StatelessWidget {
                           Text(
                             medicine.name,
                             style: const TextStyle(
-                              fontSize: 14,
+                              fontSize: 13,
                               fontWeight: FontWeight.w600,
                               color: scriptTextDark,
                             ),
@@ -253,9 +246,10 @@ class PharmacyPrescriptionDetailPage extends StatelessWidget {
                   ],
                 ),
               ),
-        ],
+          ],
+        ),
       ),
-    );
+    ]);
   }
 
   Widget _actions(BuildContext context, PharmacyScript row, _DetailViewModel vm) {
@@ -355,84 +349,82 @@ class PharmacyPrescriptionDetailPage extends StatelessWidget {
     );
   }
 
+  /// A section as an order's page has them: a bold title, then its rows.
   Widget _section(String title, List<Widget> children) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 300, maxWidth: 520),
-      child: _card(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: scriptTextDark,
-              ),
-            ),
-            const SizedBox(height: 10),
-            ...children,
-          ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: scriptTextDark,
+          ),
         ),
-      ),
+        const SizedBox(height: 12),
+        ...children,
+      ],
     );
   }
 
-  Widget _line(String label, String value) => Padding(
-        padding: const EdgeInsets.only(bottom: 6),
+  /// A label and its value in a pale field, as on an order's page.
+  Widget _field(String label, String value, {String? key}) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
-              width: 110,
+              width: 100,
               child: Text(label,
                   style:
                       const TextStyle(fontSize: 13, color: scriptTextMuted)),
             ),
+            const SizedBox(width: 16),
             Expanded(
-              child: Text(value,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: _fieldBg,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  value,
+                  key: key == null ? null : ValueKey(key),
                   style:
-                      const TextStyle(fontSize: 13, color: scriptTextDark)),
+                      const TextStyle(fontSize: 13, color: scriptTextDark),
+                ),
+              ),
             ),
           ],
         ),
       );
 
-  Widget _card({required Widget child}) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(25),
-      child: Container(
-        color: Colors.white,
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget _notice(String text, {VoidCallback? retry}) => ClipRRect(
+        borderRadius: BorderRadius.circular(25),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(20),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(left: BorderSide(color: scriptAqua, width: 11)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Container(width: 11, color: scriptAqua),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: child,
-                ),
-              ),
+              Text(text,
+                  style:
+                      const TextStyle(fontSize: 14, color: scriptTextMuted)),
+              if (retry != null)
+                TextButton(onPressed: retry, child: const Text('Try again')),
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _notice(String text, {VoidCallback? retry}) => _card(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(text,
-                style: const TextStyle(fontSize: 14, color: scriptTextMuted)),
-            if (retry != null)
-              TextButton(onPressed: retry, child: const Text('Try again')),
-          ],
-        ),
       );
 }
+
+const Color _fieldBg = Color(0xFFE8F8F8);
 
 class _DetailViewModel {
   _DetailViewModel({

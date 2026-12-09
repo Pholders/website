@@ -10,8 +10,8 @@ import '../../features/doctor/appointments/redux/appointments_actions.dart';
 import 'splash_view.dart';
 
 /// Covers the app with the splash screen while a session gets going: while
-/// a stored session is read at startup, while a login request is answered,
-/// and after signing in until the first page has its data. A login that
+/// a stored session is read at startup, while a login or sign-up request is
+/// answered, and after signing in until the first page has its data. A login that
 /// fails lifts it at once, back to the form and its message.
 ///
 /// The page builds underneath, so it fetches as usual; the splash just hides
@@ -94,6 +94,7 @@ class _SplashGateState extends State<SplashGate> {
     final signingOut = gate.signingOut && !_signOutReleased;
     final waiting = gate.restoring ||
         gate.signingIn ||
+        gate.signingUp ||
         signingOut ||
         (newSession && gate.waitingForData);
 
@@ -247,6 +248,7 @@ class _Gate {
   const _Gate({
     required this.restoring,
     required this.signingIn,
+    required this.signingUp,
     required this.signingOut,
     required this.signedIn,
     required this.token,
@@ -262,6 +264,7 @@ class _Gate {
     return _Gate(
       restoring: auth.isRestoring,
       signingIn: auth.isSigningIn,
+      signingUp: auth.isSigningUp,
       signingOut: auth.isSigningOut,
       signedIn: auth.isAuthenticated,
       token: auth.token,
@@ -272,6 +275,7 @@ class _Gate {
 
   final bool restoring;
   final bool signingIn;
+  final bool signingUp;
   final bool signingOut;
   final bool signedIn;
   final String? token;
@@ -283,6 +287,7 @@ class _Gate {
       other is _Gate &&
       other.restoring == restoring &&
       other.signingIn == signingIn &&
+      other.signingUp == signingUp &&
       other.signingOut == signingOut &&
       other.signedIn == signedIn &&
       other.token == token &&
@@ -290,6 +295,6 @@ class _Gate {
       other.fetching == fetching;
 
   @override
-  int get hashCode => Object.hash(restoring, signingIn, signingOut, signedIn,
-      token, waitingForData, fetching);
+  int get hashCode => Object.hash(restoring, signingIn, signingUp, signingOut,
+      signedIn, token, waitingForData, fetching);
 }

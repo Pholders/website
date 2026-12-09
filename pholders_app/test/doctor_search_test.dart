@@ -156,9 +156,12 @@ void main() {
       expect(find.byIcon(Icons.search), findsNothing);
     });
 
-    testWidgets("a pharmacy's is left as it was", (tester) async {
+    testWidgets("a pharmacy's has none: each page searches in its header",
+        (tester) async {
       await show(tester, AppConstants.rolePharmacy);
-      expect(find.text('Search for patient or medication...'), findsOneWidget);
+      // It was text drawn to look like a box, and searched nothing.
+      expect(find.text('Search for patient or medication...'), findsNothing);
+      expect(find.byType(TextField), findsNothing);
     });
   });
 }

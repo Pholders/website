@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/models/qr_prescription.dart';
 import '../data/qr_prescription_repository.dart';
+import '../../../shared/widgets/logo_loader.dart';
 
 const _bg = Color(0xFFE8F8F8);
 const _teal = Color(0xFF309CA3);
@@ -155,7 +156,7 @@ class _QrPrescriptionPageState extends State<QrPrescriptionPage> {
         if (busy)
           const Padding(
             padding: EdgeInsets.only(bottom: 18),
-            child: CircularProgressIndicator(color: _teal),
+            child: LogoLoader(),
           )
         else if (icon != null)
           Padding(

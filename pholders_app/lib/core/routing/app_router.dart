@@ -54,9 +54,7 @@ import '../../shared/pages/linked_services_page.dart';
 // ─── Pharmacy pages ───────────────────────────────────────────────────────────
 import '../../features/pharmacy/dashboard/presentation/pharmacy_dashboard_page.dart';
 import '../../features/pharmacy/prescriptions/presentation/pharmacy_prescriptions_page.dart';
-import '../../features/pharmacy/prescriptions/presentation/pharmacy_prescription_detail_page.dart';
 import '../../features/pharmacy/orders/presentation/orders_page.dart';
-import '../../features/pharmacy/orders/presentation/order_detail_page.dart';
 import '../../features/pharmacy/inventory/presentation/inventory_page.dart';
 import '../../features/pharmacy/dispensing_queue/presentation/dispensing_queue_page.dart';
 import '../../features/pharmacy/patients/presentation/pharmacy_patients_page.dart';
@@ -67,6 +65,7 @@ import '../../features/pharmacy/settings/presentation/pharmacy_personal_info_pag
 import '../../features/pharmacy/settings/presentation/pharmacy_settings_page.dart';
 import '../../features/pharmacy/settings/presentation/pharmacy_professional_page.dart';
 import '../../features/pharmacy/settings/presentation/pharmacy_profile_page.dart';
+import '../../features/pharmacy/settings/presentation/pharmacy_notification_settings_page.dart';
 
 // ─── Shell layouts ────────────────────────────────────────────────────────────
 import '../../shared/widgets/shell_layout.dart';
@@ -89,6 +88,23 @@ const _landingPageKey = ValueKey('public-landing');
 Page<void> _landingPage(LandingPanel panel) => NoTransitionPage(
       key: _landingPageKey,
       child: LandingPage(panel: panel),
+    );
+
+/// The list and one of its items share a page key, as the landing pages
+/// do: opening an order or a script updates Manage Orders or Prescriptions
+/// in place, the table giving way to the details and the track to the
+/// item's own steps, rather than opening a new page.
+const _ordersPageKey = ValueKey('pharmacy-orders');
+const _scriptsPageKey = ValueKey('pharmacy-prescriptions');
+
+Page<void> _ordersPage(String? orderId) => NoTransitionPage(
+      key: _ordersPageKey,
+      child: OrdersPage(openOrderId: orderId),
+    );
+
+Page<void> _scriptsPage(String? prescriptionId) => NoTransitionPage(
+      key: _scriptsPageKey,
+      child: PharmacyPrescriptionsPage(openPrescriptionId: prescriptionId),
     );
 
 GoRouter createRouter(Store<AppState> store) {
@@ -350,23 +366,21 @@ GoRouter createRouter(Store<AppState> store) {
           ),
           GoRoute(
             path: AppRoutes.pharmacyPrescriptions,
-            builder: (context, state) => const PharmacyPrescriptionsPage(),
+            pageBuilder: (context, state) => _scriptsPage(null),
           ),
           GoRoute(
             path: AppRoutes.pharmacyPrescriptionDetail,
-            builder: (context, state) => PharmacyPrescriptionDetailPage(
-              prescriptionId: state.pathParameters['prescriptionId']!,
-            ),
+            pageBuilder: (context, state) =>
+                _scriptsPage(state.pathParameters['prescriptionId']),
           ),
           GoRoute(
             path: AppRoutes.pharmacyOrders,
-            builder: (context, state) => const OrdersPage(),
+            pageBuilder: (context, state) => _ordersPage(null),
           ),
           GoRoute(
             path: AppRoutes.pharmacyOrderDetail,
-            builder: (context, state) => OrderDetailPage(
-              orderId: state.pathParameters['orderId']!,
-            ),
+            pageBuilder: (context, state) =>
+                _ordersPage(state.pathParameters['orderId']),
           ),
           // The bell's page. It was built but never routed, so the bell led
           // nowhere until 2026-12-08.
@@ -415,6 +429,19 @@ GoRouter createRouter(Store<AppState> store) {
           GoRoute(
             path: AppRoutes.pharmacySettingsProfessional,
             builder: (context, state) => const PharmacyProfessionalPage(),
+          ),
+          // The Notification Centre was a page of invented sample rows, and
+          // never routed. It is the inbox now; the old address still leads
+          // there.
+          GoRoute(
+            path: AppRoutes.pharmacySettingsNotificationCenter,
+            redirect: (context, state) => AppRoutes.pharmacyNotifications,
+          ),
+          // Linked from Settings and its sidebar, but never registered.
+          GoRoute(
+            path: AppRoutes.pharmacySettingsNotifications,
+            builder: (context, state) =>
+                const PharmacyNotificationSettingsPage(),
           ),
           GoRoute(
             path: AppRoutes.pharmacySettingsProfile,

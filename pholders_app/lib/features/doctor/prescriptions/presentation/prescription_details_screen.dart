@@ -9,6 +9,7 @@ import 'package:pholders_app/features/doctor/prescriptions/data/prescriptions_re
 import 'package:pholders_app/features/doctor/prescriptions/presentation/prescriptions_screen.dart';
 
 import '../../../../shared/widgets/app_feedback.dart';
+import '../../../../shared/widgets/detail_header.dart';
 
 // ─── Prescription Details Screen ──────────────────────────────────────────────
 class PrescriptionDetailsScreen extends StatefulWidget {
@@ -16,9 +17,16 @@ class PrescriptionDetailsScreen extends StatefulWidget {
     super.key,
     required this.prescription,
     required this.onBack,
+    this.track,
+    this.trackAside = false,
   });
   final Prescription prescription;
   final VoidCallback onBack;
+
+  /// This prescription's own steps: down the left of the details when
+  /// [trackAside], otherwise across above them.
+  final Widget? track;
+  final bool trackAside;
 
   @override
   State<PrescriptionDetailsScreen> createState() =>
@@ -106,6 +114,31 @@ class _PrescriptionDetailsScreenState extends State<PrescriptionDetailsScreen> {
       ),
     ];
 
+    // As an order's or a script's on the pharmacy side: the way back, the
+    // patient's name and share and print head the page; only the details
+    // scroll, in their card below.
+    // Share and print both fetch the real document from the server: the
+    // same PDF the patient gets, so the two can never disagree. There is no
+    // edit: a written prescription cannot be altered; revoking it is the
+    // way back.
+    final header = DetailHeader(
+      title: rx.patientName,
+      titleKey: const ValueKey('rx-title'),
+      onBack: widget.onBack,
+      actions: [
+        _IconBtn(
+          icon: Icons.share_outlined,
+          tooltip: 'Download a copy',
+          onTap: _serverId == null || _busy ? null : _share,
+        ),
+        _IconBtn(
+          icon: Icons.print_outlined,
+          tooltip: 'Print',
+          onTap: _serverId == null || _busy ? null : _print,
+        ),
+      ],
+    );
+
     return LayoutBuilder(builder: (context, c) {
       // Given a height, the card fills it and its fields scroll inside;
       // otherwise the card grows with them.
@@ -117,80 +150,73 @@ class _PrescriptionDetailsScreenState extends State<PrescriptionDetailsScreen> {
           borderRadius: BorderRadius.circular(24),
         ),
         child: Container(
-          padding: const EdgeInsets.fromLTRB(24, 18, 24, 18),
+          width: double.infinity,
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(24),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
-            children: [
-              // ── Card header ──────────────────────────────────────────────
-              Row(
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: RxColors.tealLight,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(Icons.medication,
-                        size: 20, color: RxColors.textPrimary),
-                  ),
-                  const SizedBox(width: 14),
-                  const Text('Details',
-                      style:
-                          TextStyle(fontSize: 20, color: RxColors.textPrimary)),
-                  const Spacer(),
-                  // Share and print both fetch the real document from the
-                  // server: the same PDF the patient gets, so the two can
-                  // never disagree. There is no edit: a written prescription
-                  // cannot be altered; revoking it is the way back.
-                  _IconBtn(
-                    icon: Icons.share_outlined,
-                    tooltip: 'Download a copy',
-                    onTap: _serverId == null || _busy ? null : _share,
-                  ),
-                  const SizedBox(width: 8),
-                  _IconBtn(
-                    icon: Icons.print_outlined,
-                    tooltip: 'Print',
-                    onTap: _serverId == null || _busy ? null : _print,
-                  ),
-                  const SizedBox(width: 12),
-                  TextButton.icon(
-                    onPressed: widget.onBack,
-                    icon: const Icon(Icons.arrow_back,
-                        size: 18, color: Color(0xFF2E9FA5)),
-                    label: const Text('Back to prescriptions',
-                        style:
-                            TextStyle(fontSize: 15, color: Color(0xFF2E9FA5))),
-                  ),
-                ],
-              ),
-              const Divider(height: 22, thickness: 1.5, color: RxColors.border),
-              if (fill)
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.only(right: 12, bottom: 8),
+          child: fill
+              ? ListView(
+                  key: const ValueKey('rx-details-scroll'),
+                  padding: const EdgeInsets.fromLTRB(24, 18, 36, 18),
+                  children: facts,
+                )
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 18, 24, 18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: facts,
                   ),
-                )
-              else
-                ...facts,
-            ],
-          ),
+                ),
         ),
       );
 
       return Material(
         color: Colors.transparent,
         child: fill
-            ? Padding(padding: const EdgeInsets.all(4), child: card)
+            ? Padding(
+                padding: const EdgeInsets.all(4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    header,
+                    const SizedBox(height: 16),
+                    if (widget.track != null && widget.trackAside)
+                      Expanded(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            SizedBox(width: 210, child: widget.track),
+                            const SizedBox(width: 16),
+                            Expanded(child: card),
+                          ],
+                        ),
+                      )
+                    else ...[
+                      if (widget.track != null) ...[
+                        widget.track!,
+                        const SizedBox(height: 12),
+                      ],
+                      Expanded(child: card),
+                    ],
+                  ],
+                ),
+              )
             : SingleChildScrollView(
-                padding: const EdgeInsets.all(4), child: card),
+                padding: const EdgeInsets.all(4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    header,
+                    const SizedBox(height: 16),
+                    if (widget.track != null) ...[
+                      widget.track!,
+                      const SizedBox(height: 12),
+                    ],
+                    card,
+                  ],
+                ),
+              ),
       );
     });
   }

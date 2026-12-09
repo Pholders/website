@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:pholders_app/core/auth/token_storage.dart';
 import 'package:pholders_app/core/di/service_locator.dart';
 import 'package:pholders_app/core/network/api_client.dart';
+import 'package:pholders_app/features/doctor/notifications/data/doctor_notifications_repository.dart';
 import 'package:pholders_app/features/pharmacy/notifications/data/pharmacy_notifications_repository.dart';
 import 'package:pholders_app/features/pharmacy/notifications/presentation/pharmacy_notifications_page.dart';
 import 'package:pholders_app/shared/constants/app_constants.dart';
@@ -123,6 +124,10 @@ void main() {
         ),
       ),
       GoRoute(
+        path: '/pharmacy/prescriptions',
+        builder: (_, __) => const Text('prescriptions page'),
+      ),
+      GoRoute(
         path: '/pharmacy/orders/:orderId',
         builder: (_, state) =>
             Text('order page ${state.pathParameters['orderId']}'),
@@ -189,6 +194,58 @@ void main() {
     await tester.tap(find.text('View order').first);
     await tester.pumpAndSettle();
     expect(find.text('order page 20'), findsOneWidget);
+  });
+
+  testWidgets('one sent over the socket goes to the top, and on the bell',
+      (tester) async {
+    await show(tester);
+    repo.receive(DoctorNotification.fromJson({
+      'id': 9,
+      'pharmacy_id': 17,
+      'type': 'prescription_claim',
+      'title': 'Prescription claim request',
+      'body': 'Naledi Khumalo asked you to dispense RX-50.',
+      'data': {'routingId': 3, 'prescriptionId': 50, 'routingOrder': 1},
+      'is_read': false,
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    }));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Prescription claim request'), findsOneWidget);
+    expect(
+        tester.getTopLeft(find.text('Prescription claim request')).dy,
+        lessThan(tester.getTopLeft(find.text('New order to review')).dy));
+    expect(find.bySemanticsLabel('2 unread notifications'), findsOneWidget);
+    // Nothing was fetched again for it.
+    expect(server.requests.where((r) => r.startsWith('GET')), hasLength(2));
+
+    // Claims have a filter of their own, and open the prescriptions.
+    await tester.tap(find.text('Claims'));
+    await tester.pumpAndSettle();
+    expect(find.text('New order to review'), findsNothing);
+    await tester.tap(find.text('View prescriptions'));
+    await tester.pumpAndSettle();
+    expect(find.text('prescriptions page'), findsOneWidget);
+  });
+
+  testWidgets('a compliance alert is shown, with nowhere to go',
+      (tester) async {
+    await show(tester);
+    repo.receive(DoctorNotification.fromJson({
+      'id': 10,
+      'type': 'compliance',
+      'title': 'Compliance score updated',
+      'body': 'Your compliance score is now 72.',
+      'data': {'agreementId': 4, 'score': 72, 'suspended': false},
+      'is_read': false,
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    }));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Compliance'));
+    await tester.pumpAndSettle();
+    expect(find.text('Compliance score updated'), findsOneWidget);
+    expect(find.byIcon(Icons.verified_user_outlined), findsOneWidget);
+    expect(find.text('View order'), findsNothing);
   });
 
   testWidgets('a failed load says so and can be tried again', (tester) async {

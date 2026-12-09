@@ -35,7 +35,7 @@ class AppTopNavbar extends StatelessWidget implements PreferredSizeWidget {
     if (location.contains('patients')) return 'Patients';
     if (location.contains('notifications')) return 'Notifications';
     if (location.contains('prescriptions')) return 'Prescriptions';
-    if (location.contains('orders')) return 'Orders';
+    if (location.contains('orders')) return 'Manage Orders';
     if (location.contains('inventory')) return 'Inventory';
     if (location.contains('dispensing')) return 'Dispensing Queue';
     if (location.contains('reports')) return 'Reports';
@@ -50,8 +50,6 @@ class AppTopNavbar extends StatelessWidget implements PreferredSizeWidget {
     return location == AppRoutes.doctorDashboard ||
         location == AppRoutes.doctorPatients;
   }
-
-  String _getSearchHint() => 'Search for patient or medication...';
 
   @override
   Widget build(BuildContext context) {
@@ -122,35 +120,9 @@ class AppTopNavbar extends StatelessWidget implements PreferredSizeWidget {
             const SizedBox(width: 24),
 
             // A search box that searched nothing: it was drawn as text, not a
-            // field. Doctors search on the pages that have something to search
-            // (Patients, Appointments, Prescriptions, Billing), so it is gone
-            // for them. The pharmacy side is left as it was.
-            if (isPharmacy) Container(
-              width: 300,
-              height: 40,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: const Color(0xFFE5E7EB)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.search, size: 18, color: AppTheme.textSecondary),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      _getSearchHint(),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppTheme.textSecondary,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            // field. Each pharmacy page now has its own, in its header, that
+            // searches what that page shows; doctors search on the pages
+            // that have something to search.
 
             // The doctor's search, on the two pages that read it: the dashboard
             // and the Patients list, where it filters the patients table. Shown

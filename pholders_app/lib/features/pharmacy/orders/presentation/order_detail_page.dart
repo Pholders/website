@@ -1,26 +1,37 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_redux/flutter_redux.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../app/app_state.dart';
 import '../../../../core/api/api_exception.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/network/api_exception.dart' as net;
 import '../../../../core/realtime/realtime_gateway.dart';
-import '../../../../core/routing/app_routes.dart';
 import '../../../../shared/utils/dialogs.dart';
 import '../../../../shared/utils/responsive_helper.dart';
 import '../../../../shared/widgets/app_feedback.dart';
 import '../data/order_workflow_api.dart';
+import '../../../../shared/widgets/logo_loader.dart';
 
 /// Pharmacy Order Detail page matching the Figma design.
 ///
 /// Shows full order information including patient info, items table,
 /// totals, linked prescription, and payment information.
+///
+/// It is not a page of its own: Manage Orders shows it in place of its
+/// table when an order is opened, with the order's steps on its track.
 class OrderDetailPage extends StatefulWidget {
-  const OrderDetailPage({super.key, required this.orderId});
+  const OrderDetailPage(
+      {super.key, required this.orderId, this.onChanged, this.onLoaded});
   final String orderId;
+
+  /// Called with the patient's name once the order has loaded, for the
+  /// page's heading.
+  final ValueChanged<String>? onLoaded;
+
+  /// Called after this order is changed here, so the list and its track
+  /// catch up.
+  final VoidCallback? onChanged;
 
   @override
   State<OrderDetailPage> createState() => _OrderDetailPageState();
@@ -31,7 +42,6 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
   final _realtime = sl<RealtimeGateway>();
   OrderJson _order = const {};
   List<OrderJson> _history = const [];
-  List<String> _statuses = const [];
   List<String> _allowedTransitions = const [];
   OrderJson? _dispenseSuggestions;
   bool _loading = true;
@@ -45,9 +55,6 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
   static const Color _textMuted = Color(0xFF6B7280);
   static const Color _fieldBg = Color(0xFFE8F8F8);
   static const Color _tableBg = Color(0xFFE8F8F8);
-  static const Color _bgLight = Color(0x33309CA3);
-
-  String _orderStatus = 'Processing';
 
   @override
   void initState() {
@@ -95,15 +102,13 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       setState(() {
         _order = _asMap(data['order']);
         _history = _asMapList(data['history']);
-        _statuses = (metadata['statuses'] as List? ?? const [])
-            .whereType<String>()
-            .toList(growable: false);
         final transitions = _asMap(metadata['allowedTransitions']);
         final allowed = transitions[_status];
         _allowedTransitions = allowed is List
             ? allowed.whereType<String>().toList(growable: false)
             : const [];
       });
+      widget.onLoaded?.call(_title);
     } on DioException catch (error) {
       if (mounted) setState(() => _error = ApiException.fromDio(error).message);
     } catch (error) {
@@ -126,10 +131,30 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
             _prescription['items'],
       );
 
-  String _patientValue(List<String> keys) =>
-      _value(_patient, keys, fallback: 'Not provided');
+  /// The patient's details the order carries; null when it carries none.
+  Widget? _buildPatientInformation() {
+    final fields = <(String, String)>[
+      if (_patientName != null) ('Patient', _patientName!),
+      (
+        'Phone',
+        _value(_patient, ['phone', 'phone_number', 'phoneNumber'],
+            fallback: _value(_order, ['patient_phone']))
+      ),
+      ('Email', _value(_patient, ['email'],
+          fallback: _value(_order, ['patient_email']))),
+    ].where((field) => field.$2.isNotEmpty).toList();
+    if (fields.isEmpty) return null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionTitle('Patient Information'),
+        const SizedBox(height: 12),
+        for (final (label, value) in fields) _buildField(label, value),
+      ],
+    );
+  }
 
-  Widget _buildWorkflowActions() {
+  Widget? _buildWorkflowActions() {
     final actions = <Widget>[];
     for (final status in _allowedTransitions) {
       if (status == 'rejected') continue;
@@ -166,7 +191,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
         ),
       );
     }
-    if (actions.isEmpty) return const SizedBox.shrink();
+    if (actions.isEmpty && _dispenseSuggestions == null) return null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -386,11 +411,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       children: [
         _buildSectionTitle('Status History'),
         const SizedBox(height: 12),
-        if (_history.isEmpty)
-          const Text('No status history available.',
-              style: TextStyle(fontSize: 13, color: _textMuted))
-        else
-          for (final entry in _history)
+        for (final entry in _history)
             ListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,
@@ -471,6 +492,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     try {
       await action();
       await _loadOrder();
+      widget.onChanged?.call();
       if (mounted) AppFeedback.success(context, success);
     } on DioException catch (error) {
       if (mounted) {
@@ -576,135 +598,76 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) {
-      return const Scaffold(
-        backgroundColor: Color(0xFFE8F8F8),
-        body: Center(child: CircularProgressIndicator()),
-      );
-    }
+    if (_loading) return const Center(child: LogoLoader());
     if (_error != null) {
-      return Scaffold(
-        backgroundColor: const Color(0xFFE8F8F8),
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(_error!, textAlign: TextAlign.center),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: _loadOrder,
-                icon: const Icon(Icons.refresh),
-                label: const Text('Retry'),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-    return Scaffold(
-      backgroundColor: const Color(0xFFE8F8F8),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+      return Center(
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            _buildPageHeader(),
-            const SizedBox(height: 16),
-            _buildTabs(),
-            const SizedBox(height: 12),
-            _buildDetailCard(context),
+            Text(_error!, textAlign: TextAlign.center),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _loadOrder,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Retry'),
+            ),
           ],
         ),
-      ),
-    );
-  }
-
-  // ─── Page Header ─────────────────────────────────────────────────────────
-  Widget _buildPageHeader() {
-    return Row(
+      );
+    }
+    final stopped = _buildStoppedNotice();
+    // The way back and the patient's name are in Manage Orders' heading,
+    // and the order's steps on its track; only the details scroll here.
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Orders',
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w700,
-                  color: _textDark,
-                ),
-              ),
-              SizedBox(height: 4),
-              Text(
-                'Manage customer orders and deliveries',
-                style: TextStyle(fontSize: 14, color: _textMuted),
-              ),
-            ],
-          ),
-        ),
-        InkWell(
-          borderRadius: BorderRadius.circular(100),
-          onTap: () => _showMessage(
-            'Orders are created by patients. Pharmacy-side order creation is not available.',
-          ),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-            decoration: BoxDecoration(
-              color: _teal,
-              borderRadius: BorderRadius.circular(100),
-              border: Border.all(color: Colors.black.withValues(alpha: 0.1)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Image.asset('assets/plus-icon.png',
-                    width: 18, height: 18, color: Colors.black),
-                const SizedBox(width: 8),
-                const Text(
-                  'New Order',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+        if (stopped != null) ...[
+          stopped,
+          const SizedBox(height: 12),
+        ],
+        Expanded(child: _buildDetailCard(context)),
       ],
     );
   }
 
-  // ─── Tabs ────────────────────────────────────────────────────────────────
-  Widget _buildTabs() {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final status in _statuses)
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                decoration: BoxDecoration(
-                  color: status == _status ? Colors.black : Colors.transparent,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  _label(status),
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: status == _status ? Colors.white : _textMuted,
-                  ),
-                ),
-              ),
-            ),
-        ],
+  // ─── Page Header ─────────────────────────────────────────────────────────
+
+  /// The patient's name, from the nested record or the flat fields.
+  String? get _patientName {
+    final nested = _value(_patient, ['name', 'full_name', 'fullName']);
+    if (nested.isNotEmpty) return nested;
+    final flat = [
+      _value(_order, ['patient_first_name']),
+      _value(_order, ['patient_last_name']),
+    ].where((part) => part.isNotEmpty).join(' ');
+    return flat.isEmpty ? null : flat;
+  }
+
+  /// The patient's name, as the page names the order.
+  String get _title => _patientName ?? 'Unknown patient';
+
+  // ─── Stopped ───────────────────────────────────────────────────────────
+
+  /// For an order that was stopped, what happened and why; null otherwise.
+  Widget? _buildStoppedNotice() {
+    final stopped = {
+      'cancelled': 'This order was cancelled.',
+      'rejected': 'This order was declined.',
+      'claim_rejected': 'The medical aid rejected the claim for this order.',
+    }[_status];
+    if (stopped == null) return null;
+    final reason = _value(_order, ['rejection_reason', 'reason']);
+    return Container(
+      key: const ValueKey('order-stopped'),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFEE2E2),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        reason.isEmpty ? stopped : '$stopped Reason: $reason',
+        style: const TextStyle(fontSize: 13, color: Color(0xFF991B1B)),
       ),
     );
   }
@@ -713,7 +676,9 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
   Widget _buildDetailCard(BuildContext context) {
     // The teal edge is a border rather than a strip sized by IntrinsicHeight,
     // which under-measured wrapped text (a long email) and cut the card short.
-    final compact = ResponsiveHelper.isMobile(context);
+    // It fills the space it is given, and the details scroll inside it.
+    // The way back and the share, print and call buttons sit above the page.
+    final pad = ResponsiveHelper.isMobile(context) ? 14.0 : 24.0;
     return ClipRRect(
       borderRadius: BorderRadius.circular(25),
       child: Container(
@@ -722,83 +687,40 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
           color: Colors.white,
           border: Border(left: BorderSide(color: _tealBorder, width: 11)),
         ),
-                child: Padding(
-                  padding: EdgeInsets.all(compact ? 14 : 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildDetailHeader(context),
-                      const SizedBox(height: 20),
-                      _buildOrderMeta(),
-                      const SizedBox(height: 24),
-                      _buildSectionTitle('Patient Information'),
-                      const SizedBox(height: 12),
-                      _buildField('Patient',
-                          _patientValue(['name', 'full_name', 'fullName'])),
-                      _buildField(
-                          'Phone',
-                          _patientValue(
-                              ['phone', 'phone_number', 'phoneNumber'])),
-                      _buildField('Email', _patientValue(['email'])),
-                      const SizedBox(height: 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                key: const ValueKey('order-details-scroll'),
+                padding: EdgeInsets.all(pad),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildOrderMeta(),
+                    // Each section shows only when this order has
+                    // something for it.
+                    for (final section in [
+                      _buildPatientInformation(),
                       _buildWorkflowActions(),
-                      const SizedBox(height: 24),
-                      _buildItemsSection(),
-                      const SizedBox(height: 24),
-                      _buildDeliveryTracking(),
-                      const SizedBox(height: 24),
+                      if (_orderItems.isNotEmpty) _buildItemsSection(),
+                      _buildFulfilment(),
                       _buildTotalSection(),
-                      const SizedBox(height: 24),
-                      _buildLinkedPrescription(),
-                      const SizedBox(height: 24),
+                      if (_prescription.isNotEmpty)
+                        _buildLinkedPrescription(),
                       _buildPaymentInformation(),
+                      if (_history.isNotEmpty) _buildStatusHistory(),
+                    ].whereType<Widget>()) ...[
                       const SizedBox(height: 24),
-                      _buildStatusHistory(),
+                      section,
                     ],
-                  ),
+                  ],
                 ),
-      ),
-    );
-  }
-
-  // ─── Detail Header ───────────────────────────────────────────────────────
-  Widget _buildDetailHeader(BuildContext context) {
-    return Row(
-      children: [
-        InkWell(
-          onTap: () => context.go(AppRoutes.pharmacyOrders),
-          borderRadius: BorderRadius.circular(20),
-          child: Container(
-            width: 32,
-            height: 32,
-            decoration: const BoxDecoration(
-              color: _bgLight,
-              shape: BoxShape.circle,
+              ),
             ),
-            child: const Icon(Icons.arrow_back, size: 16, color: _teal),
-          ),
+          ],
         ),
-        const SizedBox(width: 12),
-        const Text(
-          'Orders',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            color: _textDark,
-          ),
-        ),
-        const SizedBox(width: 4),
-        Text(
-          '> #${widget.orderId}',
-          style: TextStyle(fontSize: 14, color: _textMuted),
-        ),
-        const Spacer(),
-        const _IconBtn(assetPath: 'assets/share-icon.png'),
-        const SizedBox(width: 8),
-        const _IconBtn(assetPath: 'assets/printer-icon.png'),
-        const SizedBox(width: 8),
-        const _IconBtn(assetPath: 'assets/call-icon.png'),
-      ],
+      ),
     );
   }
 
@@ -811,20 +733,6 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Order No.',
-                style: const TextStyle(fontSize: 12, color: _textMuted),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                '#${widget.orderId}',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: _textDark,
-                ),
-              ),
-              const SizedBox(height: 4),
               Text(
                 'Placed on: ${_value(_order, [
                       'created_at',
@@ -1005,55 +913,30 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     );
   }
 
-  // ─── Delivery Tracking ─────────────────────────────────────────────────
-  Widget _buildDeliveryTracking() {
-    final progress = _orderStatus == 'Out for Delivery'
-        ? 0.8
-        : _orderStatus == 'Ready'
-            ? 0.5
-            : _orderStatus == 'Completed'
-                ? 1.0
-                : 0.15;
+  // ─── Fulfilment ──────────────────────────────────────────────────────────
 
+  /// How the patient gets the order, and where, if they said.
+  Widget? _buildFulfilment() {
+    final type = _value(_order, ['fulfillment_type', 'fulfillmentType']);
+    if (type.isEmpty) return null;
+    final delivery = type.toLowerCase().contains('deliver');
+    final address = _value(_order, ['delivery_address', 'deliveryAddress', 'address']);
+    final note = switch (_status) {
+      'ready' => delivery
+          ? 'Ready to go out for delivery.'
+          : 'Ready and waiting for the patient to collect.',
+      'picked_up' => delivery ? 'Delivered.' : 'Collected by the patient.',
+      _ => null,
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionTitle('Delivery Tracking'),
+        _buildSectionTitle(delivery ? 'Delivery' : 'Collection'),
         const SizedBox(height: 12),
-        Container(
-          decoration: BoxDecoration(
-            color: _fieldBg,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Method: In-Store Pickup',
-                  style: const TextStyle(fontSize: 13, color: _textMuted)),
-              const SizedBox(height: 6),
-              const Text('ETA: 25 Mar 2026 • 11:00 AM',
-                  style: const TextStyle(fontSize: 13, color: _textMuted)),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: LinearProgressIndicator(
-                      value: progress,
-                      valueColor: const AlwaysStoppedAnimation<Color>(_teal),
-                      backgroundColor: _tableBg,
-                      minHeight: 8,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(_orderStatus,
-                      style: const TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w600)),
-                ],
-              ),
-            ],
-          ),
-        ),
+        _buildField('Method', delivery ? 'Delivery' : 'In-store pickup'),
+        if (delivery && address.isNotEmpty) _buildField('Address', address),
+        if (note != null)
+          Text(note, style: const TextStyle(fontSize: 13, color: _textMuted)),
       ],
     );
   }
@@ -1095,7 +978,12 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
   }
 
   // ─── Total Section ───────────────────────────────────────────────────────
-  Widget _buildTotalSection() {
+  Widget? _buildTotalSection() {
+    final subtotal = _value(_order, ['subtotal']);
+    final delivery = _value(_order, ['delivery_fee', 'deliveryFee']);
+    final total = _value(_order, ['total_amount', 'total', 'amount']);
+    final share = _value(_order, ['patient_responsibility']);
+    if (subtotal.isEmpty && delivery.isEmpty && total.isEmpty) return null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1109,18 +997,14 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Column(
             children: [
-              _buildTotalRow(
-                  'Subtotal', _value(_order, ['subtotal'], fallback: '-')),
-              _buildTotalRow(
-                  'Delivery',
-                  _value(_order, ['delivery_fee', 'deliveryFee'],
-                      fallback: '-')),
-              const Divider(height: 16, color: Color(0xFFD1F5F5)),
-              _buildTotalRow(
-                  'Total',
-                  _value(_order, ['total_amount', 'total', 'amount'],
-                      fallback: '-'),
-                  bold: true),
+              if (subtotal.isNotEmpty) _buildTotalRow('Subtotal', subtotal),
+              if (delivery.isNotEmpty) _buildTotalRow('Delivery', delivery),
+              if (total.isNotEmpty) ...[
+                if (subtotal.isNotEmpty || delivery.isNotEmpty)
+                  const Divider(height: 16, color: Color(0xFFD1F5F5)),
+                _buildTotalRow('Total', total, bold: true),
+              ],
+              if (share.isNotEmpty) _buildTotalRow('Patient pays', share),
             ],
           ),
         ),
@@ -1162,37 +1046,31 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       children: [
         _buildSectionTitle('Linked Prescription'),
         const SizedBox(height: 12),
-        _buildField(
+        for (final (label, value) in [
+          (
             'Prescription',
-            _value(_prescription, ['prescription_number', 'number', 'id'],
-                fallback: 'Not provided')),
-        _buildField(
+            _value(_prescription, ['prescription_number', 'number', 'id'])
+          ),
+          (
             'Issued by',
             _value(_asMap(_prescription['doctor']), ['name', 'full_name'],
-                fallback: _value(_prescription, ['doctor_name', 'prescriber'],
-                    fallback: 'Not provided'))),
-        const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: BoxDecoration(
-            color: _teal,
-            borderRadius: BorderRadius.circular(6),
+                fallback:
+                    _value(_prescription, ['doctor_name', 'prescriber']))
           ),
-          child: const Text(
-            'View Prescription',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: Colors.white,
-            ),
-          ),
-        ),
+        ])
+          if (value.isNotEmpty) _buildField(label, value),
       ],
     );
   }
 
   // ─── Payment Information ─────────────────────────────────────────────────
-  Widget _buildPaymentInformation() {
+  Widget? _buildPaymentInformation() {
+    final rows = [
+      ('Payment Method', _label(_value(_order, ['payment_type']))),
+      ('Status', _label(_value(_order, ['payment_status']))),
+      ('Transaction ID', _value(_order, ['transaction_id', 'transactionId'])),
+    ].where((row) => row.$2.isNotEmpty).toList();
+    if (rows.isEmpty) return null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1206,18 +1084,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Column(
             children: [
-              _buildTotalRow(
-                  'Payment Method',
-                  _label(_value(_order, ['payment_type'],
-                      fallback: 'Not provided'))),
-              _buildTotalRow(
-                  'Status',
-                  _label(_value(_order, ['payment_status'],
-                      fallback: 'Not provided'))),
-              _buildTotalRow(
-                  'Transaction ID',
-                  _value(_order, ['transaction_id', 'transactionId'],
-                      fallback: 'Not provided')),
+              for (final (label, value) in rows) _buildTotalRow(label, value),
             ],
           ),
         ),
@@ -1225,100 +1092,9 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     );
   }
 
-  // ─── Order Status Progression ──────────────────────────────────────────────
-
-  String get _orderActionLabel {
-    switch (_orderStatus) {
-      case 'Processing':
-        return 'Mark Ready';
-      case 'Ready':
-        return 'Out for Delivery';
-      case 'Out for Delivery':
-        return 'Complete';
-      default:
-        return 'View';
-    }
-  }
-
-  void _handleOrderAction() {
-    String? next;
-    switch (_orderStatus) {
-      case 'Processing':
-        next = 'Ready';
-        break;
-      case 'Ready':
-        next = 'Out for Delivery';
-        break;
-      case 'Out for Delivery':
-        next = 'Completed';
-        break;
-    }
-    if (next == null) return;
-
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text('Move order to "$next"?',
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-        content: Text(
-          next == 'Ready'
-              ? 'This will mark the order as ready for collection. The patient will be notified.'
-              : next == 'Out for Delivery'
-                  ? 'Confirm the order is out for delivery.'
-                  : 'Confirm the order has been completed and collected/delivered.',
-          style: const TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel',
-                  style: TextStyle(color: Color(0xFF6B7280)))),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              setState(() => _orderStatus = next!);
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                content: Text('✓ Order #10234 — $next'),
-                backgroundColor: _teal,
-                behavior: SnackBarBehavior.floating,
-              ));
-            },
-            style: ElevatedButton.styleFrom(
-                backgroundColor: _teal,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8))),
-            child: const Text('Confirm'),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 // ─── Helper widgets ──────────────────────────────────────────────────────────
-
-class _IconBtn extends StatelessWidget {
-  const _IconBtn({required this.assetPath});
-  final String assetPath;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 32,
-      height: 32,
-      decoration: BoxDecoration(
-        color: const Color(0x33309CA3),
-        borderRadius: BorderRadius.circular(100),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(7),
-        child: Image.asset(assetPath, width: 16, height: 16),
-      ),
-    );
-  }
-}
 
 String _label(String value) => value
     .split('_')

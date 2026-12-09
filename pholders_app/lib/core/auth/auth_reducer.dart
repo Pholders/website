@@ -6,6 +6,15 @@ import 'auth_state.dart';
 /// Takes the current state and an action, returns the next immutable state.
 /// No side effects — all async work happens in middleware.
 AuthState authReducer(AuthState state, dynamic action) {
+  final next = _reduce(state, action);
+  // A sign-up is over once nothing is loading, whichever way it ended.
+  if (next.isSigningUp && !next.isLoading) {
+    return next.copyWith(isSigningUp: false);
+  }
+  return next;
+}
+
+AuthState _reduce(AuthState state, dynamic action) {
   if (action is LoginRequestAction) {
     return state.copyWith(
       isLoading: true,
@@ -17,8 +26,9 @@ AuthState authReducer(AuthState state, dynamic action) {
   }
 
   if (action is DoctorSignupRequestAction ||
-      action is PharmacySignupRequestAction) {
-    return state.copyWith(isLoading: true, clearError: true);
+      action is PharmacySignupRequestAction ||
+      action is VerifyEmailRequestAction) {
+    return state.copyWith(isLoading: true, isSigningUp: true, clearError: true);
   }
 
   if (action is LoginSuccessAction) {
@@ -149,8 +159,7 @@ AuthState authReducer(AuthState state, dynamic action) {
         isLoading: false, clearSignup: true, clearError: true);
   }
 
-  if (action is RequestVerificationOtpAction ||
-      action is VerifyEmailRequestAction) {
+  if (action is RequestVerificationOtpAction) {
     return state.copyWith(isLoading: true, clearError: true);
   }
 

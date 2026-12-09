@@ -104,9 +104,8 @@ class _LoginPanelState extends State<LoginPanel> {
     if (!_formKey.currentState!.validate()) return;
 
     // The middleware keeps the email once it has signed in, or forgets it
-    // when the box is unticked. The password is only ever offered to the
-    // browser's own password manager, and only when the box is ticked.
-    TextInput.finishAutofillContext(shouldSave: _rememberMe);
+    // when the box is unticked. The password is offered to the browser's own
+    // password manager only once the server accepts it: see [_LoginForm].
 
     // The router's auth guard navigates to the right dashboard once the store
     // reports an authenticated session, so there is no context.go() here.
@@ -196,7 +195,19 @@ class _LoginForm extends StatelessWidget {
         isLoading: store.state.authState.isLoading,
         errorMessage: store.state.authState.errorMessage,
         pendingCodeEmail: store.state.authState.pendingCodeEmail,
+        isAuthenticated: store.state.authState.isAuthenticated,
       ),
+      // The moment the server accepts the password (signed in, or asking
+      // for the emailed code), the browser is told the login worked, and
+      // asks whether to save the email and password. Done here rather than
+      // on submit, so a mistyped password is never offered for saving.
+      onWillChange: (previous, next) {
+        if (previous != null &&
+            !previous.passwordAccepted &&
+            next.passwordAccepted) {
+          TextInput.finishAutofillContext(shouldSave: true);
+        }
+      },
       builder: (context, vm) {
         final pending = vm.pendingCodeEmail;
         if (pending != null) {
@@ -212,8 +223,11 @@ class _LoginForm extends StatelessWidget {
           );
         }
         // Grouping the fields lets the browser's password manager see them
-        // as one login, to save and fill in together.
+        // as one login, to save and fill in together. Leaving the form for
+        // "Sign up" or "Forgot password" saves nothing: what was typed may
+        // well have been wrong.
         return AutofillGroup(
+          onDisposeAction: AutofillContextAction.cancel,
           child: Form(
             key: formKey,
             child: Column(
@@ -445,12 +459,18 @@ class _LoginForm extends StatelessWidget {
 class _LoginViewModel {
   const _LoginViewModel({
     required this.isLoading,
+    required this.isAuthenticated,
     this.errorMessage,
     this.pendingCodeEmail,
   });
   final bool isLoading;
+  final bool isAuthenticated;
   final String? errorMessage;
   final String? pendingCodeEmail;
+
+  /// The server took the email and password: the session is open, or it
+  /// only wants the two-factor code now.
+  bool get passwordAccepted => isAuthenticated || pendingCodeEmail != null;
 }
 
 // ─── "Let's start" button ─────────────────────────────────────────────────────

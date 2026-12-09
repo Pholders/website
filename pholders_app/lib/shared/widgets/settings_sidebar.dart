@@ -67,6 +67,7 @@ class SettingsSidebar extends StatefulWidget {
     required this.onMenuItemSelected,
     this.selectedItemId,
     this.embedded = false,
+    this.items,
   });
 
   final Function(String) onMenuItemSelected;
@@ -76,6 +77,9 @@ class SettingsSidebar extends StatefulWidget {
   /// settings card with every section open, rather than as its own white
   /// column of accordions. The pharmacy keeps the accordion.
   final bool embedded;
+
+  /// The sections to list. Left out, it is the doctor's menu.
+  final List<SettingsMenuItem>? items;
 
   @override
   State<SettingsSidebar> createState() => _SettingsSidebarState();
@@ -118,8 +122,13 @@ class _SettingsSidebarState extends State<SettingsSidebar> {
     }
   }
 
-        void _initializeMenuItems() {
-        menuItems = [
+  void _initializeMenuItems() {
+    final items = widget.items;
+    if (items != null) {
+      menuItems = items;
+      return;
+    }
+    menuItems = [
                 const SettingsMenuItem(
             id: 'account',
             label: 'Account',

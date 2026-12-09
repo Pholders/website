@@ -81,10 +81,15 @@ class OrderActionButtons extends StatelessWidget {
 
     final next = order.nextStatus;
     if (next == null) {
+      // Nothing left to do: say why, rather than leave a dash.
       return Text(
-        order.status == OrderStatus.awaitingClaim
-            ? 'Awaiting the medical aid'
-            : '—',
+        switch (order.status) {
+          OrderStatus.awaitingClaim => 'Awaiting the medical aid',
+          OrderStatus.pickedUp => 'Completed',
+          OrderStatus.cancelled => 'Cancelled',
+          OrderStatus.rejected => 'Declined',
+          _ => 'No action needed',
+        },
         style: const TextStyle(fontSize: 12, color: _textMuted),
         overflow: TextOverflow.ellipsis,
       );

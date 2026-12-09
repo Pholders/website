@@ -148,6 +148,9 @@ void main() {
     await tester.pump();
     expect(find.text('No orders in progress.'), findsOneWidget);
     expect(find.text('No claimed prescriptions waiting.'), findsOneWidget);
+    // And what will appear there, and how.
+    expect(find.textContaining('When a patient sends a script'), findsOneWidget);
+    expect(find.textContaining('When a patient claims a script'), findsOneWidget);
   });
 
   testWidgets('a failed load is shown, not hidden behind zeros', (tester) async {
@@ -156,6 +159,145 @@ void main() {
         errorMessage: 'The server is waking up'));
     await tester.pump();
     expect(find.text('The server is waking up'), findsOneWidget);
+  });
+
+  group('the orders card', () {
+    // Midday UTC, so the local day is the same in any timezone near ours.
+    List<PharmacyOrder> orders() => [
+          _order(1, 'pending', created: '2026-11-16T10:00:00Z'),
+          _order(2, 'picked_up', created: '2026-11-16T11:00:00Z'),
+          _order(3, 'preparing', created: '2026-11-15T10:00:00Z'),
+        ];
+
+    testWidgets('the page does not scroll; the lists scroll in their cards',
+        (tester) async {
+      await show(tester);
+      store.dispatch(PharmacyOrdersLoadedAction(orders: orders()));
+      store.dispatch(DispensingQueueLoadedAction(
+          awaiting: [_script(10, 'Naledi Khumalo')], dispensed: const []));
+      await tester.pump();
+      expect(find.byType(SingleChildScrollView), findsNothing);
+      expect(find.byKey(const ValueKey('dashboard-orders-list')), findsOneWidget);
+      expect(find.byKey(const ValueKey('dashboard-scripts-list')), findsOneWidget);
+    });
+
+    testWidgets('sits beside the incoming prescriptions', (tester) async {
+      await show(tester);
+      store.dispatch(PharmacyOrdersLoadedAction(orders: orders()));
+      store.dispatch(DispensingQueueLoadedAction(
+          awaiting: [_script(10, 'Naledi Khumalo')], dispensed: const []));
+      await tester.pump();
+      final ordersList =
+          tester.getRect(find.byKey(const ValueKey('dashboard-orders-list')));
+      final scriptsList =
+          tester.getRect(find.byKey(const ValueKey('dashboard-scripts-list')));
+      expect(scriptsList.left, greaterThan(ordersList.right));
+      expect(scriptsList.bottom, ordersList.bottom);
+    });
+
+    testWidgets('keeps its size with no orders', (tester) async {
+      await show(tester);
+      store.dispatch(const PharmacyOrdersLoadedAction(orders: []));
+      await tester.pump();
+      final empty = tester.getSize(find.byKey(const ValueKey('dashboard-day-calendar')).first);
+      final card = tester.getRect(find.ancestor(
+          of: find.text('No orders in progress.'),
+          matching: find.byType(ClipRRect)).first);
+
+      store.dispatch(PharmacyOrdersLoadedAction(orders: orders()));
+      await tester.pump();
+      final full = tester.getRect(find.ancestor(
+          of: find.byKey(const ValueKey('dashboard-order-1')),
+          matching: find.byType(ClipRRect)).last);
+      expect(full.height, card.height);
+      expect(empty.height, greaterThan(0));
+    });
+
+    testWidgets('orders sit under a heading for their day, with their time',
+        (tester) async {
+      await show(tester);
+      store.dispatch(PharmacyOrdersLoadedAction(orders: orders()));
+      await tester.pump();
+      final today = find.text('Today · 16 Nov 2026');
+      final yesterday = find.text('Yesterday · 15 Nov 2026');
+      expect(today, findsOneWidget);
+      expect(yesterday, findsOneWidget);
+      final first =
+          tester.getTopLeft(find.byKey(const ValueKey('dashboard-order-1')));
+      final second =
+          tester.getTopLeft(find.byKey(const ValueKey('dashboard-order-3')));
+      expect(tester.getTopLeft(today).dy, lessThan(first.dy));
+      expect(first.dy, lessThan(tester.getTopLeft(yesterday).dy));
+      expect(tester.getTopLeft(yesterday).dy, lessThan(second.dy));
+      final at = DateTime.parse('2026-11-16T10:00:00Z').toLocal();
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('dashboard-order-1')),
+              matching: find.text(clockTime(at))),
+          findsOneWidget);
+    });
+
+    testWidgets('many orders scroll inside the card', (tester) async {
+      await show(tester);
+      store.dispatch(PharmacyOrdersLoadedAction(orders: [
+        for (var i = 1; i <= 40; i++)
+          _order(i, 'pending',
+              created: '2026-11-16T10:${i.toString().padLeft(2, '0')}:00Z'),
+      ]));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('dashboard-order-1')), findsNothing);
+      await tester.drag(find.byKey(const ValueKey('dashboard-orders-list')),
+          const Offset(0, -5000));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('dashboard-order-1')), findsOneWidget);
+    });
+
+    testWidgets('a day picked lists every order of that day', (tester) async {
+      await show(tester);
+      store.dispatch(PharmacyOrdersLoadedAction(orders: orders()));
+      await tester.pump();
+      // At first: everything in progress, from any day.
+      expect(find.byKey(const ValueKey('dashboard-order-2')), findsNothing);
+      expect(find.byKey(const ValueKey('dashboard-order-3')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('dashboard-day-next')));
+      await tester.pump();
+      expect(find.text('Today, 16 Nov 2026'), findsOneWidget);
+      expect(find.byKey(const ValueKey('dashboard-order-1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('dashboard-order-2')), findsOneWidget);
+      expect(find.byKey(const ValueKey('dashboard-order-3')), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('dashboard-day-previous')));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('dashboard-order-3')), findsOneWidget);
+      expect(find.byKey(const ValueKey('dashboard-order-1')), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('dashboard-day-previous')));
+      await tester.pump();
+      expect(find.text('No orders on 14 Nov 2026.'), findsOneWidget);
+      expect(find.textContaining('Use the arrows or the calendar'),
+          findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('dashboard-day-clear')));
+      await tester.pump();
+      expect(find.text('All in progress'), findsOneWidget);
+      expect(find.byKey(const ValueKey('dashboard-order-3')), findsOneWidget);
+    });
+
+    testWidgets('the calendar picks a day', (tester) async {
+      await show(tester);
+      store.dispatch(PharmacyOrdersLoadedAction(orders: orders()));
+      await tester.pump();
+      // The refresh spinner keeps turning, so time is pumped, not settled.
+      await tester.tap(find.byKey(const ValueKey('dashboard-day-calendar')));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('15'));
+      await tester.tap(find.text('OK'));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Sunday, 15 Nov 2026'), findsOneWidget);
+      expect(find.byKey(const ValueKey('dashboard-order-3')), findsOneWidget);
+      expect(find.byKey(const ValueKey('dashboard-order-1')), findsNothing);
+    });
   });
 
   test('the date line reads the Figma way', () {

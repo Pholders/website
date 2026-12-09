@@ -10,6 +10,7 @@ import '../../../../shared/utils/responsive_helper.dart';
 import '../../../../shared/widgets/app_feedback.dart';
 import '../data/models/appointment.dart';
 import '../redux/appointments_actions.dart';
+import '../../../../shared/widgets/logo_loader.dart';
 
 /// Doctor Appointments page matching Figma "List of appointments".
 class AppointmentsPage extends StatefulWidget {
@@ -971,7 +972,7 @@ class _AppointmentsBody extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CircularProgressIndicator(color: Color(0xFF309CA3)),
+              LogoLoader(),
               SizedBox(height: 16),
               // The API sleeps on Render's free tier, so the first request
               // after a while genuinely can take half a minute.

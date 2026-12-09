@@ -8,31 +8,56 @@ import 'package:redux/redux.dart';
 import '../../../../app/app_state.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../dispensing_queue/redux/dispensing_actions.dart';
+import '../../orders/data/models/pharmacy_order.dart';
 import '../../orders/redux/orders_actions.dart';
 import '../data/pharmacy_script.dart';
+import 'pharmacy_prescription_detail_page.dart';
 import 'script_widgets.dart';
+import '../../../../shared/widgets/detail_header.dart';
+import '../../../../shared/widgets/logo_loader.dart';
+import '../../../../shared/widgets/page_search_field.dart';
+import '../../../../shared/widgets/progress_track.dart';
 
 /// Every script patients have claimed for this pharmacy, with where each one
 /// is: the order its claim placed sets the step, and dispensing closes it.
+///
+/// A progress track down the left lists the steps a script goes through,
+/// each with how many are at it; picking one opens those scripts. The table
+/// shows the columns that step needs: what is owed while it is being
+/// prepared, how it reaches the patient once it is ready, and so on.
+///
+/// Opening a script does not leave the page: the table gives way to its
+/// details and the track to its own steps. Its address,
+/// /pharmacy/prescriptions/:prescriptionId, shares this page.
 class PharmacyPrescriptionsPage extends StatefulWidget {
-  const PharmacyPrescriptionsPage({super.key});
+  const PharmacyPrescriptionsPage({super.key, this.openPrescriptionId});
+
+  /// The script shown in place of the table; null shows the table.
+  final String? openPrescriptionId;
 
   @override
   State<PharmacyPrescriptionsPage> createState() =>
       _PharmacyPrescriptionsPageState();
 }
 
+/// From this width the track sits on the left; below, across the top.
+const double _sideTrackWidth = 760;
+
 class _PharmacyPrescriptionsPageState extends State<PharmacyPrescriptionsPage> {
   /// null is All.
   ScriptStage? _tab;
 
-  static const _tabs = <ScriptStage?>[
+  /// The track, in the order a script moves along it. Closed sits apart at
+  /// the end: a cancelled or declined order stops a script anywhere.
+  static const _steps = <ScriptStage?>[
     null,
     ScriptStage.newScript,
     ScriptStage.accepted,
     ScriptStage.inProgress,
     ScriptStage.ready,
+    ScriptStage.collected,
     ScriptStage.dispensed,
+    ScriptStage.closed,
   ];
 
   @override
@@ -45,31 +70,90 @@ class _PharmacyPrescriptionsPageState extends State<PharmacyPrescriptionsPage> {
         store.dispatch(const LoadPharmacyOrdersAction());
       },
       builder: (context, vm) {
-        final rows = _tab == null
-            ? vm.scripts
-            : vm.scripts.where((s) => s.stage == _tab).toList();
+        final rows = (_tab == null
+                ? vm.scripts
+                : vm.scripts.where((s) => s.stage == _tab))
+            .where(_matches)
+            .toList();
         return Scaffold(
           backgroundColor: const Color(0xFFE8F8F8),
           body: Padding(
             padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildHeader(vm),
-                const SizedBox(height: 16),
-                _buildTabs(vm),
-                const SizedBox(height: 4),
-                Expanded(child: _buildTable(vm, rows)),
-              ],
-            ),
+            child: LayoutBuilder(builder: (context, constraints) {
+              final side = constraints.maxWidth >= _sideTrackWidth;
+              final openId = widget.openPrescriptionId;
+              final table = openId == null
+                  ? _buildTable(vm, rows)
+                  : PharmacyPrescriptionDetailPage(
+                      key: ValueKey('script-detail-$openId'),
+                      prescriptionId: openId,
+                    );
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildHeader(vm),
+                  const SizedBox(height: 16),
+                  if (side)
+                    Expanded(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SizedBox(width: 210, child: _buildTrack(vm)),
+                          const SizedBox(width: 16),
+                          Expanded(child: table),
+                        ],
+                      ),
+                    )
+                  else ...[
+                    _buildTrack(vm, across: true),
+                    const SizedBox(height: 4),
+                    Expanded(child: table),
+                  ],
+                ],
+              );
+            }),
           ),
         );
       },
     );
   }
 
+  /// What the header's search holds: it narrows the open step's rows.
+  String _query = '';
+
+  bool _matches(PharmacyScript row) => matchesSearch(_query, [
+        row.script.patientName,
+        row.script.number,
+        row.script.diagnosis,
+        row.script.patientEmail,
+        row.script.patientPhone,
+        for (final m in row.script.medicines) m.name,
+      ]);
+
   Widget _buildHeader(_ListViewModel vm) {
-    return Row(
+    final openId = widget.openPrescriptionId;
+    // An open script is headed by its patient, with the way back and its
+    // share, print and call buttons.
+    if (openId != null) {
+      String name = '';
+      for (final row in vm.scripts) {
+        if ('${row.id}' == openId) name = row.script.patientName;
+      }
+      return DetailHeader(
+        title: name,
+        titleKey: const ValueKey('script-title'),
+        onBack: () => context.go(AppRoutes.pharmacyPrescriptions),
+      );
+    }
+    // The search sits beside the title, or under it on a narrow screen.
+    final narrow = MediaQuery.sizeOf(context).width < 900;
+    final search = PageSearchField(
+      key: const ValueKey('scripts-search'),
+      hint: 'Search patient, script number or medicine',
+      width: narrow ? null : 280,
+      onChanged: (q) => setState(() => _query = q),
+    );
+    final row = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Expanded(
@@ -92,48 +176,7 @@ class _PharmacyPrescriptionsPageState extends State<PharmacyPrescriptionsPage> {
             ],
           ),
         ),
-        IconButton(
-          tooltip: 'Refresh',
-          onPressed: vm.loading ? null : vm.onRefresh,
-          icon: const Icon(Icons.refresh, color: scriptTextMuted),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTabs(_ListViewModel vm) {
-    return Row(
-      children: [
-        Expanded(
-          child: Wrap(
-            spacing: 4,
-            runSpacing: 4,
-            children: [
-              for (final tab in _tabs)
-                InkWell(
-                  key: ValueKey('scripts-tab-${tab?.name ?? 'all'}'),
-                  onTap: () => setState(() => _tab = tab),
-                  borderRadius: BorderRadius.circular(20),
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: _tab == tab ? Colors.black : Colors.transparent,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      tab?.label ?? 'All',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: _tab == tab ? Colors.white : scriptTextMuted,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
+        if (!narrow) ...[search, const SizedBox(width: 16)],
         Text(
           'Total: ${vm.loaded ? vm.scripts.length : '–'}',
           key: const ValueKey('scripts-total'),
@@ -143,15 +186,100 @@ class _PharmacyPrescriptionsPageState extends State<PharmacyPrescriptionsPage> {
             color: scriptTextMuted,
           ),
         ),
+        IconButton(
+          tooltip: 'Refresh',
+          onPressed: vm.loading ? null : vm.onRefresh,
+          icon: const Icon(Icons.refresh, color: scriptTextMuted),
+        ),
+      ],
+    );
+    if (!narrow) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [row, const SizedBox(height: 12), search],
+    );
+  }
+
+  /// The steps down the left (or across the top), each with its count.
+  Widget _buildTrack(_ListViewModel vm, {bool across = false}) {
+    final openId = widget.openPrescriptionId;
+    if (openId != null) return _buildScriptTrack(vm, openId, across: across);
+    return ProgressTrack(
+      keyPrefix: 'scripts',
+      across: across,
+      selected: _tab?.name ?? 'all',
+      onSelect: (id) => setState(() => _tab = id == 'all'
+          ? null
+          : ScriptStage.values.firstWhere((s) => s.name == id)),
+      steps: [
+        for (final step in _steps)
+          TrackStep(
+            id: step?.name ?? 'all',
+            label: step?.label ?? 'All',
+            colour: step == null ? ProgressTrack.allColour : stageColour(step),
+            // Closed is not a step on the way: a cancelled or declined
+            // order stops a script anywhere.
+            apart: step == ScriptStage.closed,
+            count: !vm.loaded
+                ? null
+                : step == null
+                    ? vm.scripts.length
+                    : vm.scripts.where((s) => s.stage == step).length,
+          ),
+      ],
+    );
+  }
+
+  /// One script's own steps: those it has passed ticked, the one it is at
+  /// dark. A closed one ends on Closed, apart from the rest.
+  Widget _buildScriptTrack(_ListViewModel vm, String openId,
+      {bool across = false}) {
+    PharmacyScript? row;
+    for (final candidate in vm.scripts) {
+      if ('${candidate.id}' == openId) row = candidate;
+    }
+    final stage = row?.stage;
+    final closed = stage == ScriptStage.closed;
+    const flow = [
+      ScriptStage.newScript,
+      ScriptStage.accepted,
+      ScriptStage.inProgress,
+      ScriptStage.ready,
+      ScriptStage.collected,
+      ScriptStage.dispensed,
+    ];
+    final at = closed ? 0 : flow.indexOf(stage ?? ScriptStage.newScript);
+    return ProgressTrack(
+      keyPrefix: 'script',
+      across: across,
+      title: 'Prescription progress',
+      selected: stage?.name ?? '',
+      onSelect: null,
+      steps: [
+        for (var i = 0; i < flow.length; i++)
+          TrackStep(
+            id: flow[i].name,
+            label: flow[i].label,
+            colour: stageColour(flow[i]),
+            done: closed ? i == 0 : i < at,
+          ),
+        if (closed)
+          TrackStep(
+            id: ScriptStage.closed.name,
+            label: ScriptStage.closed.label,
+            colour: stageColour(ScriptStage.closed),
+            apart: true,
+          ),
       ],
     );
   }
 
   Widget _buildTable(_ListViewModel vm, List<PharmacyScript> rows) {
+    final columns = _columnsFor(_tab);
+    final minWidth = columns.fold<double>(0, (sum, c) => sum + c.flex * 62) + 48;
     return ClipRRect(
       borderRadius: BorderRadius.circular(25),
       child: Container(
-        margin: const EdgeInsets.only(top: 8),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(25),
@@ -164,12 +292,12 @@ class _PharmacyPrescriptionsPageState extends State<PharmacyPrescriptionsPage> {
                 builder: (context, constraints) => SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: SizedBox(
-                    width: math.max(constraints.maxWidth, 860),
+                    width: math.max(constraints.maxWidth, minWidth),
                     height: constraints.maxHeight,
                     child: Column(
                       children: [
-                        const _HeaderRow(),
-                        Expanded(child: _buildRows(vm, rows)),
+                        _HeaderRow(columns: columns),
+                        Expanded(child: _buildRows(vm, rows, columns)),
                       ],
                     ),
                   ),
@@ -182,43 +310,314 @@ class _PharmacyPrescriptionsPageState extends State<PharmacyPrescriptionsPage> {
     );
   }
 
-  Widget _buildRows(_ListViewModel vm, List<PharmacyScript> rows) {
+  Widget _buildRows(
+      _ListViewModel vm, List<PharmacyScript> rows, List<_Column> columns) {
     if (!vm.loaded) {
-      if (vm.error != null) return _message(vm.error!, retry: vm.onRefresh);
-      return const Center(child: CircularProgressIndicator(color: scriptTeal));
+      if (vm.error != null) {
+        return _message(vm.error!, null, retry: vm.onRefresh);
+      }
+      return const Center(child: LogoLoader());
+    }
+    if (rows.isEmpty && _query.trim().isNotEmpty) {
+      final step = _tab?.label;
+      return _message(
+          step == null
+              ? 'No scripts match "${_query.trim()}".'
+              : 'No scripts on $step match "${_query.trim()}".',
+          null);
     }
     if (rows.isEmpty) {
-      return _message(_tab == null
-          ? 'No scripts yet. They appear here when a patient claims one for this pharmacy.'
-          : 'Nothing is ${_tab!.label.toLowerCase()} right now.');
+      final (title, how) = _emptyNotes[_tab]!;
+      return _message(title, how);
     }
     return ListView.builder(
       itemCount: rows.length,
-      itemBuilder: (context, index) => _ScriptRow(row: rows[index]),
+      itemBuilder: (context, index) =>
+          _ScriptRow(row: rows[index], columns: columns),
     );
   }
 
-  Widget _message(String text, {VoidCallback? retry}) => Center(
+  /// What an empty step says: that it is empty, and in a lighter line what
+  /// will appear there and how.
+  static const Map<ScriptStage?, (String, String)> _emptyNotes = {
+    null: (
+      'No scripts yet.',
+      'They appear here when a patient claims one for this pharmacy, and '
+          'move along the steps on the left as their order is handled.',
+    ),
+    ScriptStage.newScript: (
+      'Nothing is new right now.',
+      'A script a patient has just claimed waits here until its order is '
+          'accepted or declined.',
+    ),
+    ScriptStage.accepted: (
+      'Nothing is accepted right now.',
+      'Scripts move here once their order is accepted, and while a '
+          'medical-aid claim is checked.',
+    ),
+    ScriptStage.inProgress: (
+      'Nothing is in progress right now.',
+      'Scripts whose medicine is being prepared wait here until the order '
+          'is marked ready.',
+    ),
+    ScriptStage.ready: (
+      'Nothing is ready right now.',
+      'Scripts wait here once their order is ready, until the patient '
+          'collects it or it is delivered.',
+    ),
+    ScriptStage.collected: (
+      'Nothing is collected right now.',
+      'Scripts the patient has collected wait here until you mark them '
+          'dispensed.',
+    ),
+    ScriptStage.dispensed: (
+      'Nothing is dispensed yet.',
+      'Scripts you mark as dispensed are kept here. The prescribing doctor '
+          'is told each time.',
+    ),
+    ScriptStage.closed: (
+      'Nothing is closed.',
+      'Scripts whose order was cancelled or declined are kept here.',
+    ),
+  };
+
+  /// The columns each step shows, so each table carries what that step
+  /// needs and nothing else.
+  static List<_Column> _columnsFor(ScriptStage? step) {
+    const patient = _Column('Patient', 3, _Cells.patient);
+    const reference = _Column('Reference', 3, _Cells.reference);
+    const medication = _Column('Medication', 3, _Cells.medication);
+    const claimed = _Column('Claimed', 2, _Cells.claimed);
+    const dispensedOn = _Column('Dispensed', 2, _Cells.dispensed);
+    const status = _Column('Status', 2, _Cells.status);
+    const payment = _Column('Payment', 2, _Cells.payment);
+    const getting = _Column('Getting it', 2, _Cells.getting);
+    const due = _Column('Patient pays', 2, _Cells.due);
+    const notified = _Column('Patient told', 2, _Cells.notified);
+    const updated = _Column('Last change', 2, _Cells.updated);
+    const order = _Column('Order', 2, _Cells.orderStatus);
+    final action = _Column('Action', 2, _Cells.action(step));
+    return switch (step) {
+      null => [patient, reference, medication, claimed, status, action],
+      ScriptStage.newScript => [
+          patient, reference, medication, claimed, payment, action
+        ],
+      ScriptStage.accepted => [
+          patient, reference, medication, payment, due, action
+        ],
+      ScriptStage.inProgress => [
+          patient, reference, medication, getting, due, action
+        ],
+      ScriptStage.ready => [patient, reference, getting, due, notified, action],
+      ScriptStage.collected => [
+          patient, reference, medication, updated, action
+        ],
+      ScriptStage.dispensed => [
+          patient, reference, medication, dispensedOn, action
+        ],
+      ScriptStage.closed => [patient, reference, medication, order, updated, action],
+    };
+  }
+
+  Widget _message(String title, String? how, {VoidCallback? retry}) => Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                text,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 14, color: scriptTextMuted),
-              ),
-              if (retry != null)
-                TextButton(onPressed: retry, child: const Text('Try again')),
-            ],
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: scriptTextMuted,
+                  ),
+                ),
+                if (how != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    how,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      height: 1.5,
+                      color: Color(0xFF9CA3AF),
+                    ),
+                  ),
+                ],
+                if (retry != null)
+                  TextButton(onPressed: retry, child: const Text('Try again')),
+              ],
+            ),
           ),
         ),
       );
 }
 
+/// One column of the table: its heading, its share of the width, and what
+/// each row shows in it.
+class _Column {
+  const _Column(this.title, this.flex, this.cell);
+  final String title;
+  final int flex;
+  final Widget Function(BuildContext context, PharmacyScript row) cell;
+}
+
+/// What each column shows for a script.
+abstract final class _Cells {
+  static const _muted = TextStyle(fontSize: 13, color: scriptTextMuted);
+  static const _dark = TextStyle(fontSize: 13, color: scriptTextDark);
+
+  static Widget _text(String text, {TextStyle style = _muted}) =>
+      Text(text, overflow: TextOverflow.ellipsis, style: style);
+
+  static Widget patient(BuildContext context, PharmacyScript row) => Row(
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: const Color(0x33309CA3),
+              border: Border.all(color: scriptTeal, width: 1),
+            ),
+            child: const Icon(Icons.person, size: 14, color: scriptTeal),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              row.script.patientName,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: scriptTextDark,
+              ),
+            ),
+          ),
+        ],
+      );
+
+  static Widget reference(BuildContext context, PharmacyScript row) =>
+      _text(row.script.number);
+
+  static Widget medication(BuildContext context, PharmacyScript row) =>
+      _text(row.script.medicineSummary, style: _dark);
+
+  /// The claim date. The dispense history sends none, so a dispensed
+  /// script shows when it was dispensed instead, and says so.
+  static Widget claimed(BuildContext context, PharmacyScript row) {
+    final claimed = row.script.claimedAt?.toLocal();
+    if (claimed != null) return _text(dayMonth(claimed));
+    final dispensed = row.script.dispensedAt?.toLocal();
+    return _text(dispensed == null ? '—' : 'Dispensed ${dayMonth(dispensed)}');
+  }
+
+  static Widget dispensed(BuildContext context, PharmacyScript row) {
+    final at = row.script.dispensedAt?.toLocal();
+    return _text(at == null ? '—' : dayMonth(at));
+  }
+
+  static Widget status(BuildContext context, PharmacyScript row) {
+    final lastUpdate = row.lastUpdateSent;
+    return Row(
+      children: [
+        Flexible(child: StageBadge(stage: row.stage)),
+        if (lastUpdate != null) ...[
+          const SizedBox(width: 6),
+          PatientNotifiedBell(lastUpdate: lastUpdate),
+        ],
+      ],
+    );
+  }
+
+  static Widget payment(BuildContext context, PharmacyScript row) {
+    final order = row.order;
+    return _text(order == null
+        ? '—'
+        : order.isMedicalAid
+            ? 'Medical aid'
+            : 'Self-pay');
+  }
+
+  static Widget getting(BuildContext context, PharmacyScript row) {
+    final order = row.order;
+    return _text(order == null
+        ? '—'
+        : order.isDelivery
+            ? 'Delivery'
+            : 'Collect in store');
+  }
+
+  static Widget due(BuildContext context, PharmacyScript row) =>
+      _text(row.order?.dueLabel ?? '—', style: _dark);
+
+  static Widget notified(BuildContext context, PharmacyScript row) {
+    final lastUpdate = row.lastUpdateSent;
+    if (lastUpdate == null) return _text('Not yet');
+    return Row(
+      children: [
+        PatientNotifiedBell(lastUpdate: lastUpdate),
+        const SizedBox(width: 6),
+        Flexible(child: _text(lastUpdate)),
+      ],
+    );
+  }
+
+  static Widget updated(BuildContext context, PharmacyScript row) {
+    final at = row.order?.updatedAt?.toLocal();
+    return _text(at == null ? '—' : dayMonth(at));
+  }
+
+  static Widget orderStatus(BuildContext context, PharmacyScript row) =>
+      _text(row.order?.status.label ?? '—');
+
+  /// The way into the script, named for what this step is waiting on.
+  static Widget Function(BuildContext, PharmacyScript) action(
+      ScriptStage? step) {
+    final label = switch (step) {
+      ScriptStage.newScript => 'Review',
+      ScriptStage.accepted || ScriptStage.inProgress => 'Update',
+      ScriptStage.ready => 'Hand over',
+      ScriptStage.collected => 'Dispense',
+      _ => 'View',
+    };
+    return (context, row) => Align(
+          alignment: Alignment.centerLeft,
+          child: InkWell(
+            onTap: () => _open(context, row),
+            borderRadius: BorderRadius.circular(25),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+              decoration: BoxDecoration(
+                color: scriptAqua,
+                borderRadius: BorderRadius.circular(25),
+                border: Border.all(color: Colors.black.withValues(alpha: 0.1)),
+              ),
+              child: Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+        );
+  }
+}
+
+void _open(BuildContext context, PharmacyScript row) => context.go(AppRoutes
+    .pharmacyPrescriptionDetail
+    .replaceFirst(':prescriptionId', '${row.id}'));
+
 class _HeaderRow extends StatelessWidget {
-  const _HeaderRow();
+  const _HeaderRow({required this.columns});
+  final List<_Column> columns;
 
   @override
   Widget build(BuildContext context) {
@@ -227,14 +626,10 @@ class _HeaderRow extends StatelessWidget {
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: Color(0xFFE5E7EB))),
       ),
-      child: const Row(
+      child: Row(
         children: [
-          Expanded(flex: 3, child: _ColHeader('Patient')),
-          Expanded(flex: 3, child: _ColHeader('Reference')),
-          Expanded(flex: 3, child: _ColHeader('Medication')),
-          Expanded(flex: 2, child: _ColHeader('Claimed')),
-          Expanded(flex: 2, child: _ColHeader('Status')),
-          Expanded(flex: 2, child: _ColHeader('Action')),
+          for (final column in columns)
+            Expanded(flex: column.flex, child: _ColHeader(column.title)),
         ],
       ),
     );
@@ -242,18 +637,15 @@ class _HeaderRow extends StatelessWidget {
 }
 
 class _ScriptRow extends StatelessWidget {
-  const _ScriptRow({required this.row});
+  const _ScriptRow({required this.row, required this.columns});
   final PharmacyScript row;
+  final List<_Column> columns;
 
   @override
   Widget build(BuildContext context) {
-    void open() => context.go(AppRoutes.pharmacyPrescriptionDetail
-        .replaceFirst(':prescriptionId', '${row.id}'));
-    final claimed = row.script.claimedAt?.toLocal();
-    final lastUpdate = row.lastUpdateSent;
     return InkWell(
       key: ValueKey('script-row-${row.id}'),
-      onTap: open,
+      onTap: () => _open(context, row),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
         decoration: const BoxDecoration(
@@ -261,99 +653,14 @@ class _ScriptRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Expanded(
-              flex: 3,
-              child: Row(
-                children: [
-                  Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: const Color(0x33309CA3),
-                      border: Border.all(color: scriptTeal, width: 1),
-                    ),
-                    child:
-                        const Icon(Icons.person, size: 14, color: scriptTeal),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      row.script.patientName,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: scriptTextDark,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              flex: 3,
-              child: Text(
-                row.script.number,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, color: scriptTextMuted),
-              ),
-            ),
-            Expanded(
-              flex: 3,
-              child: Text(
-                row.script.medicineSummary,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, color: scriptTextDark),
-              ),
-            ),
-            Expanded(
-              flex: 2,
-              child: Text(
-                claimed == null ? '—' : dayMonth(claimed),
-                style: const TextStyle(fontSize: 13, color: scriptTextMuted),
-              ),
-            ),
-            Expanded(
-              flex: 2,
-              child: Row(
-                children: [
-                  Flexible(child: StageBadge(stage: row.stage)),
-                  if (lastUpdate != null) ...[
-                    const SizedBox(width: 6),
-                    PatientNotifiedBell(lastUpdate: lastUpdate),
-                  ],
-                ],
-              ),
-            ),
-            Expanded(
-              flex: 2,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: InkWell(
-                  onTap: open,
-                  borderRadius: BorderRadius.circular(25),
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: scriptAqua,
-                      borderRadius: BorderRadius.circular(25),
-                      border: Border.all(
-                          color: Colors.black.withValues(alpha: 0.1)),
-                    ),
-                    child: const Text(
-                      'View',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
+            for (final column in columns)
+              Expanded(
+                flex: column.flex,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: column.cell(context, row),
                 ),
               ),
-            ),
           ],
         ),
       ),

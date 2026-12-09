@@ -18,6 +18,8 @@ import 'package:pholders_app/features/doctor/prescriptions/presentation/signing_
 import 'package:pholders_app/features/doctor/prescriptions/presentation/new_prescription_dialog.dart';
 import 'package:pholders_app/features/doctor/prescriptions/redux/prescriptions_actions.dart';
 import 'package:pholders_app/features/doctor/prescriptions/presentation/prescription_details_screen.dart';
+import '../../../../shared/widgets/logo_loader.dart';
+import '../../../../shared/widgets/progress_track.dart';
 
 // ─── Colors ───────────────────────────────────────────────────────────────────
 class RxColors {
@@ -79,6 +81,69 @@ bool prescriptionMatches(Prescription p, String query) {
       .every(haystack.contains);
 }
 
+// ─── Steps ──────────────────────────────────────────────────────────────────
+
+/// What the table shows in its last column, by the step it is on.
+enum _RxExtra { status, none, dispensed, reason }
+
+/// A step on the Prescriptions track: a status, or All.
+class _RxStep {
+  const _RxStep(this.id, this.label, this.colour, this.status, this.extra,
+      this.empty,
+      {this.apart = false});
+  final String id;
+  final String label;
+  final Color colour;
+
+  /// Null for All.
+  final RxStatus? status;
+  final _RxExtra extra;
+
+  /// What will appear at this step, and how, while nothing has.
+  final String empty;
+
+  /// Expired and Revoked end a prescription anywhere; they are not steps
+  /// on the way.
+  final bool apart;
+}
+
+/// The colour of each status, as its pill shows it.
+Color rxStatusColour(RxStatus status) => switch (status) {
+      RxStatus.approved => const Color(0xFF6DD0D8),
+      RxStatus.pending => const Color(0xFFF2B648),
+      RxStatus.dispensed => const Color(0xFF5DBB7B),
+      RxStatus.revoked => const Color(0xFFEE8A8A),
+      RxStatus.expired => const Color(0xFFEE8A8A),
+    };
+
+final _rxSteps = [
+  const _RxStep('all', 'All', ProgressTrack.allColour, null, _RxExtra.status,
+      'Prescriptions you write appear here. Use New Prescription to write '
+      'one.'),
+  _RxStep('pending', 'Pending', rxStatusColour(RxStatus.pending),
+      RxStatus.pending, _RxExtra.none,
+      'Prescriptions you have written but not yet signed wait here. Sign one '
+      'to send it to the patient.'),
+  _RxStep('approved', 'Approved', rxStatusColour(RxStatus.approved),
+      RxStatus.approved, _RxExtra.none,
+      'Signed prescriptions wait here until a pharmacy dispenses them.'),
+  _RxStep('dispensed', 'Dispensed', rxStatusColour(RxStatus.dispensed),
+      RxStatus.dispensed, _RxExtra.dispensed,
+      'Prescriptions appear here once a pharmacy has dispensed them.'),
+  _RxStep('expired', 'Expired', rxStatusColour(RxStatus.expired),
+      RxStatus.expired, _RxExtra.none,
+      'Signed prescriptions that ran out before a pharmacy dispensed them '
+      'appear here.',
+      apart: true),
+  _RxStep('revoked', 'Revoked', rxStatusColour(RxStatus.revoked),
+      RxStatus.revoked, _RxExtra.reason,
+      'Prescriptions you revoke appear here, with the reason you gave.',
+      apart: true),
+];
+
+/// Below this width the track runs across the top instead of down the left.
+const double _sideTrackWidth = 760;
+
 // ─── Prescriptions Screen ─────────────────────────────────────────────────────
 class PrescriptionsScreen extends StatefulWidget {
   const PrescriptionsScreen({super.key, this.patient});
@@ -89,7 +154,9 @@ class PrescriptionsScreen extends StatefulWidget {
 }
 
 class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
-  int _filterIndex = 0;
+  String _stepId = 'all';
+
+  _RxStep get _step => _rxSteps.firstWhere((step) => step.id == _stepId);
 
   final _searchController = TextEditingController();
   String _query = '';
@@ -321,14 +388,6 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
     );
   }
 
-  static const _filters = [
-    'All',
-    'Pending',
-    'Approved',
-    'Dispensed',
-    'Expired'
-  ];
-
   @override
   void initState() {
     super.initState();
@@ -346,14 +405,9 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
   }
 
   List<Prescription> get _filtered {
-    final map = {
-      1: RxStatus.pending,
-      2: RxStatus.approved,
-      3: RxStatus.dispensed,
-      4: RxStatus.expired,
-    };
+    final status = _step.status;
     return _source
-        .where((p) => _filterIndex == 0 || p.status == map[_filterIndex])
+        .where((p) => status == null || p.status == status)
         .where((p) => prescriptionMatches(p, _query))
         .toList();
   }
@@ -381,7 +435,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  CircularProgressIndicator(color: RxColors.teal),
+                  LogoLoader(),
                   SizedBox(height: 16),
                   // The API sleeps when idle, so a first load can take ~30s.
                   Text('Loading prescriptions...',
@@ -422,17 +476,107 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
     );
   }
 
+  /// The steps, each with how many are at it; picking one opens them.
+  Widget _buildListTrack({required bool across}) {
+    return ProgressTrack(
+      keyPrefix: 'rxs',
+      across: across,
+      selected: _stepId,
+      onSelect: (id) => setState(() => _stepId = id),
+      steps: [
+        for (final step in _rxSteps)
+          TrackStep(
+            id: step.id,
+            label: step.label,
+            colour: step.colour,
+            apart: step.apart,
+            count: step.status == null
+                ? _source.length
+                : _source.where((p) => p.status == step.status).length,
+          ),
+      ],
+    );
+  }
+
+  /// One prescription's own steps: written, signed, dispensed, with those
+  /// it has passed ticked. An expired or revoked one ends on that, apart.
+  Widget _buildItemTrack(Prescription rx, {required bool across}) {
+    const flow = [RxStatus.pending, RxStatus.approved, RxStatus.dispensed];
+    final ended =
+        rx.status == RxStatus.expired || rx.status == RxStatus.revoked;
+    // Expired and revoked prescriptions were signed first.
+    final at = ended ? flow.length - 1 : flow.indexOf(rx.status);
+    return ProgressTrack(
+      keyPrefix: 'rx',
+      across: across,
+      title: 'Prescription progress',
+      selected: rx.status.name,
+      onSelect: null,
+      steps: [
+        for (var i = 0; i < flow.length; i++)
+          TrackStep(
+            id: flow[i].name,
+            label: _rxSteps.firstWhere((s) => s.status == flow[i]).label,
+            colour: rxStatusColour(flow[i]),
+            done: i < at,
+          ),
+        if (ended)
+          TrackStep(
+            id: rx.status.name,
+            label: _rxSteps.firstWhere((s) => s.status == rx.status).label,
+            colour: rxStatusColour(rx.status),
+            apart: true,
+          ),
+      ],
+    );
+  }
+
   Widget _buildContent(BuildContext context) {
     // Show details screen when a prescription is selected
     if (_selectedPrescription != null) {
-      return PrescriptionDetailsScreen(
-        prescription: _selectedPrescription!,
-        onBack: () => setState(() => _selectedPrescription = null),
+      final open = _selectedPrescription!;
+      // The list's own row, so a sign or revoke made meanwhile shows.
+      final rx = _source.firstWhere((p) => p.id == open.id,
+          orElse: () => open);
+      final details = LayoutBuilder(
+        builder: (context, c) {
+          final side = widget.patient == null &&
+              c.maxWidth >= _sideTrackWidth &&
+              !ResponsiveHelper.isMobile(context);
+          return PrescriptionDetailsScreen(
+            prescription: rx,
+            onBack: () => setState(() => _selectedPrescription = null),
+            track: _buildItemTrack(rx, across: !side),
+            trackAside: side,
+          );
+        },
       );
+      if (widget.patient != null) return details;
+      // On its own page, on the same pale panel as the list, so opening one
+      // changes what is on the panel and not the page around it.
+      return LayoutBuilder(builder: (context, c) {
+        final compact = ResponsiveHelper.isMobile(context);
+        final panel = Container(
+          padding: ResponsiveHelper.panelPadding(context),
+          decoration: BoxDecoration(
+            color: const Color(0xFFE3F5F6),
+            borderRadius: BorderRadius.circular(compact ? 20 : 32),
+          ),
+          child: details,
+        );
+        return Material(
+          color: Colors.white,
+          child: Padding(
+            padding: ResponsiveHelper.pageMargin(context),
+            child: c.hasBoundedHeight ? panel : Align(child: panel),
+          ),
+        );
+      });
     }
 
     Widget row(Prescription rx) => _RxRow(
           prescription: rx,
+          extra: _step.extra,
           onViewDetails: () => setState(() => _selectedPrescription = rx),
           onSign: rx.status == RxStatus.pending
               ? () => _signPrescription(rx)
@@ -521,20 +665,6 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
         ],
       );
 
-      // ── Filter tabs and search ──────────────────────────────────────────
-      final chips = SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (var i = 0; i < _filters.length; i++)
-                    _RxFilterChip(
-                      label: _filters[i],
-                      selected: i == _filterIndex,
-                      onTap: () => setState(() => _filterIndex = i),
-                    ),
-                ],
-              ),
-            );
       final search = SizedBox(
             width: compact ? double.infinity : 280,
             height: 36,
@@ -572,20 +702,15 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
               ),
             ),
           );
-      // On a narrow window the chips scroll sideways rather than pushing the
-      // search box off the edge; on a phone the search goes under them.
+      // The steps are on the track now; the search sits on its own, at
+      // the right, or full width on a phone.
       final filters = compact
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [chips, const SizedBox(height: 10), search],
-            )
-          : Row(
-              children: [
-                Expanded(child: chips),
-                const SizedBox(width: 12),
-                search,
-              ],
-            );
+          ? search
+          : Align(alignment: Alignment.centerRight, child: search);
+      final step = _step;
+      // Down the left when there is room and the rows have a height;
+      // otherwise across the top.
+      final side = standalone && fill && c.maxWidth >= _sideTrackWidth;
 
       // ── Table header ────────────────────────────────────────────────────
       // Standalone, the labels sit on the panel above the card, so they are
@@ -600,16 +725,28 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                   color: standalone ? const Color(0xFFD3E6E7) : RxColors.border,
                   width: 2)),
         ),
-        child: const Row(
+        child: Row(
           children: [
-            Expanded(flex: _patientFlex, child: _RxHeaderCell('Patient')),
+            const Expanded(
+                flex: _patientFlex, child: _RxHeaderCell('Patient')),
             // The list carries no medicines, so the diagnosis and the
             // reference stand where the design has medication and dosage.
-            Expanded(flex: _diagnosisFlex, child: _RxHeaderCell('Diagnosis')),
-            Expanded(flex: _referenceFlex, child: _RxHeaderCell('Reference')),
-            Expanded(flex: _dateFlex, child: _RxHeaderCell('Date Issued')),
-            Expanded(flex: _statusFlex, child: _RxHeaderCell('Status')),
-            SizedBox(
+            const Expanded(
+                flex: _diagnosisFlex, child: _RxHeaderCell('Diagnosis')),
+            const Expanded(
+                flex: _referenceFlex, child: _RxHeaderCell('Reference')),
+            const Expanded(
+                flex: _dateFlex, child: _RxHeaderCell('Date Issued')),
+            if (step.extra != _RxExtra.none)
+              Expanded(
+                flex: _statusFlex,
+                child: _RxHeaderCell(switch (step.extra) {
+                  _RxExtra.dispensed => 'Dispensed',
+                  _RxExtra.reason => 'Reason',
+                  _ => 'Status',
+                }),
+              ),
+            const SizedBox(
                 width: _actionsWidth,
                 child: Center(child: _RxHeaderCell('Actions'))),
           ],
@@ -624,9 +761,12 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
           child: Center(
             child: Text(
                 _query.trim().isEmpty
-                    ? 'No prescriptions found'
+                    ? step.empty
                     : 'No prescriptions match "${_query.trim()}"',
-                style: const TextStyle(color: RxColors.textSecondary)),
+                key: ValueKey('rxs-empty-${step.id}'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    fontSize: 13, color: RxColors.textSecondary)),
           ),
         );
       } else if (fill) {
@@ -668,11 +808,36 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
               const SizedBox(height: 18),
               filters,
               const SizedBox(height: 20),
-              if (fill) ...[
+              if (side)
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                          width: 210, child: _buildListTrack(across: false)),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            tableHeader,
+                            const SizedBox(height: 14),
+                            Expanded(child: rowsCard),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else if (fill) ...[
+                _buildListTrack(across: true),
+                const SizedBox(height: 12),
                 tableHeader,
                 const SizedBox(height: 14),
                 Expanded(child: rowsCard),
-              ] else
+              ] else ...[
+                _buildListTrack(across: true),
+                const SizedBox(height: 12),
                 ResponsiveHelper.tableOnPhone(
                   context,
                   Column(children: [
@@ -681,6 +846,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                     rowsCard,
                   ]),
                 ),
+              ],
             ],
           ),
         );
@@ -703,7 +869,9 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
             subtitle,
             const SizedBox(height: 22),
             filters,
-            const SizedBox(height: 22),
+            const SizedBox(height: 14),
+            _buildListTrack(across: true),
+            const SizedBox(height: 16),
             if (fill && rows.isNotEmpty) ...[
               tableHeader,
               Expanded(child: rowsArea),
@@ -824,44 +992,6 @@ class _NewPrescriptionButton extends StatelessWidget {
   }
 }
 
-/// A filter: black when chosen, plain grey text otherwise.
-class _RxFilterChip extends StatelessWidget {
-  const _RxFilterChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(17),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-          decoration: BoxDecoration(
-            color: selected ? Colors.black : Colors.transparent,
-            borderRadius: BorderRadius.circular(17),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 13,
-              color: selected ? Colors.white : const Color(0xFF6C6C6C),
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 // ─── Table header cell ────────────────────────────────────────────────────────
 class _RxHeaderCell extends StatelessWidget {
   const _RxHeaderCell(this.label);
@@ -879,12 +1009,16 @@ class _RxRow extends StatefulWidget {
   const _RxRow({
     required this.prescription,
     required this.onViewDetails,
+    this.extra = _RxExtra.status,
     this.onSign,
     this.onRevoke,
     this.onCheckInteractions,
   });
   final Prescription prescription;
   final VoidCallback onViewDetails;
+
+  /// The last column, as the step the table is on asks for.
+  final _RxExtra extra;
 
   /// Null when the action does not apply to this prescription's status.
   final VoidCallback? onSign;
@@ -987,6 +1121,23 @@ class _RxRowState extends State<_RxRow> {
                 flex: _dateFlex,
                 child: Text(rx.dateIssued, style: cell),
               ),
+              if (widget.extra == _RxExtra.dispensed)
+                Expanded(
+                  flex: _statusFlex,
+                  child: Text(rx.note ?? 'Dispensed; the pharmacy gave no details',
+                      maxLines: 2, overflow: TextOverflow.ellipsis, style: cell),
+                )
+              else if (widget.extra == _RxExtra.reason)
+                Expanded(
+                  flex: _statusFlex,
+                  child: Text(
+                      rx.note?.replaceFirst('Revoked: ', '') ??
+                          'No reason given',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: cell),
+                )
+              else if (widget.extra == _RxExtra.status)
               Expanded(
                 flex: _statusFlex,
                 child: Column(

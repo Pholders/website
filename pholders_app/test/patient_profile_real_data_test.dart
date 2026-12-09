@@ -202,7 +202,13 @@ void main() {
       await tester.tap(find.text('Hypertension'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Details'), findsOneWidget);
+      // Headed by the patient, with the way back and share and print.
+      expect(tester.widget<Text>(find.byKey(const ValueKey('rx-title'))).data,
+          'P17');
+      expect(find.byTooltip('Download a copy'), findsOneWidget);
+      expect(find.byTooltip('Print'), findsOneWidget);
+      expect(find.text('Back to prescriptions'), findsNothing);
+      expect(find.text('Details'), findsNothing);
       expect(find.text('Date Issued'), findsNothing); // the table is gone
       expect(find.text('Hypertension'), findsOneWidget);
       expect(find.text('RX-1'), findsOneWidget);
@@ -211,8 +217,47 @@ void main() {
       expect(find.textContaining('once daily'), findsNothing);
       expect(find.text('30 days'), findsNothing);
 
-      await tester.tap(find.text('Back to prescriptions'));
+      await tester.tap(find.byKey(const ValueKey('detail-back')));
       await tester.pumpAndSettle();
+      expect(find.text('Date Issued'), findsOneWidget);
+    });
+
+    testWidgets(
+        'on its own page, the name and buttons head the page; only the '
+        'details scroll', (tester) async {
+      tester.view.physicalSize = const Size(1440, 500);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(StoreProvider<AppState>(
+        store: store(prescriptions: [rx(1, 17, 'Hypertension')]),
+        child: const MaterialApp(home: Scaffold(body: PrescriptionsScreen())),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hypertension'));
+      await tester.pumpAndSettle();
+
+      // The page's title and New Prescription give way to the patient.
+      expect(find.text('Prescriptions'), findsNothing);
+      expect(find.text('New Prescription'), findsNothing);
+      final title = find.byKey(const ValueKey('rx-title'));
+      final back = find.byKey(const ValueKey('detail-back'));
+      expect(tester.getCenter(back).dy,
+          closeTo(tester.getCenter(title).dy, 2));
+      expect(tester.getCenter(find.byTooltip('Print')).dy,
+          closeTo(tester.getCenter(title).dy, 2));
+
+      final titleTop = tester.getTopLeft(title).dy;
+      final ref = find.text('RX-1');
+      final refTop = tester.getTopLeft(ref).dy;
+      await tester.drag(find.byKey(const ValueKey('rx-details-scroll')),
+          const Offset(0, -200));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(title).dy, titleTop);
+      expect(tester.getTopLeft(ref).dy, lessThan(refTop));
+
+      await tester.tap(back);
+      await tester.pumpAndSettle();
+      expect(find.text('Prescriptions'), findsOneWidget);
       expect(find.text('Date Issued'), findsOneWidget);
     });
 

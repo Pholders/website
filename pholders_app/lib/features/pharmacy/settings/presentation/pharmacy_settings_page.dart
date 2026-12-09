@@ -2,9 +2,10 @@
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/routing/app_routes.dart';
-import '../../../../shared/widgets/settings_sidebar.dart';
+import 'pharmacy_settings_frame.dart';
 
-/// Pharmacy Settings page — hosts the SettingsSidebar and routes to sub-pages.
+/// The pharmacy's settings home: the settings frame with nothing chosen yet,
+/// and shortcuts to the pages used most. On a phone it is the menu alone.
 class PharmacySettingsPage extends StatelessWidget {
   const PharmacySettingsPage({super.key});
 
@@ -16,172 +17,118 @@ class PharmacySettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _bgLight,
-      // On a phone this page is the menu itself.
-      body: SettingsWithMenu(
-        isHome: true,
-        // ── Settings sidebar ──────────────────────────────────────────────
-        menu: SettingsSidebar(
-          selectedItemId: 'linked_services',
-          onMenuItemSelected: (id) => _navigate(context, id),
-        ),
-        // ── Welcome / landing content ─────────────────────────────────────
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: _buildWelcomeCard(context),
-        ),
-      ),
-    );
-  }
-
-    void _navigate(BuildContext context, String id) {
-    switch (id) {
-      case 'personal_information':
-        context.go(AppRoutes.pharmacySettingsPersonalInfo);
-        break;
-      case 'pharmacy_details':
-        context.go(AppRoutes.pharmacySettingsPharmacyDetails);
-        break;
-      case 'professional':
-        context.go(AppRoutes.pharmacySettingsProfessional);
-        break;
-      case 'notification_settings':
-      case 'preferences_notifications':
-        context.go(AppRoutes.pharmacySettingsNotifications);
-        break;
-      case 'notification_center':
-        context.go(AppRoutes.pharmacySettingsNotificationCenter);
-        break;
-      case 'profile':
-        context.go(AppRoutes.pharmacySettingsProfile);
-        break;
-      case 'linked_services':
-        context.go(AppRoutes.pharmacySettingsLinkedServices);
-        break;
-      default:
-        break;
-    }
-  }
-
-  Widget _buildWelcomeCard(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(25),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(25),
-        ),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(width: 11, color: _tealBorder),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(32),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Settings',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w700,
-                          color: _textDark,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Select a category from the sidebar to manage your settings.',
-                        style: const TextStyle(fontSize: 14, color: _textMuted),
-                      ),
-                                            const SizedBox(height: 32),
-                      _buildQuickLink(
-                        context,
-                        icon: Icons.notifications_active_outlined,
-                        label: 'Notification Settings',
-                        subtitle: 'Manage how script, order, and system alerts are delivered',
-                        onTap: () => context.go(AppRoutes.pharmacySettingsNotifications),
-                      ),
-                      const SizedBox(height: 12),
-                      _buildQuickLink(
-                        context,
-                        icon: Icons.inbox_outlined,
-                        label: 'Notification Centre',
-                        subtitle: 'Review sent notifications and alert history',
-                        onTap: () => context.go(AppRoutes.pharmacySettingsNotificationCenter),
-                      ),
-                      const SizedBox(height: 12),
-                      _buildQuickLink(
-                        context,
-                        icon: Icons.cable_outlined,
-                        label: 'Linked Services',
-                        subtitle: 'Connect medical aid, calendar, and payment integrations',
-                        onTap: () => context.go(AppRoutes.pharmacySettingsLinkedServices),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
+    return PharmacySettingsLayout(
+      selectedItemId: '',
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(30, 26, 30, 26),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Choose a setting',
+              style: TextStyle(fontSize: 20, color: Colors.black),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Pick a page from the menu on the left, or jump straight to one '
+              'of these.',
+              style: TextStyle(fontSize: 14, color: _textMuted),
+            ),
+            const SizedBox(height: 28),
+            _quickLink(
+              context,
+              key: 'settings-link-details',
+              icon: Icons.storefront_outlined,
+              label: 'Pharmacy Details',
+              subtitle: 'Your pharmacy name and address',
+              route: AppRoutes.pharmacySettingsPharmacyDetails,
+            ),
+            _quickLink(
+              context,
+              key: 'settings-link-hours',
+              icon: Icons.schedule_outlined,
+              label: 'Hours and Services',
+              subtitle: 'When you are open, and whether you deliver',
+              route: AppRoutes.pharmacySettingsProfessional,
+            ),
+            _quickLink(
+              context,
+              key: 'settings-link-notifications',
+              icon: Icons.notifications_active_outlined,
+              label: 'Notification Settings',
+              subtitle: 'Which orders, claims and alerts you are told about',
+              route: AppRoutes.pharmacySettingsNotifications,
+            ),
+            _quickLink(
+              context,
+              key: 'settings-link-linked',
+              icon: Icons.cable_outlined,
+              label: 'Linked Services',
+              subtitle: 'Connect medical aid, calendar and payment services',
+              route: AppRoutes.pharmacySettingsLinkedServices,
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildQuickLink(
+  Widget _quickLink(
     BuildContext context, {
+    required String key,
     required IconData icon,
     required String label,
     required String subtitle,
-    required VoidCallback onTap,
+    required String route,
   }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: _bgLight,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: _tealBorder),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: const Color(0x33309CA3),
-                borderRadius: BorderRadius.circular(10),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: InkWell(
+        key: ValueKey(key),
+        onTap: () => context.go(route),
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: _bgLight,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: _tealBorder),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: const BoxDecoration(
+                  color: Color(0x33309CA3),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 20, color: _teal),
               ),
-              child: Icon(icon, size: 20, color: _teal),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: _textDark,
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: _textDark,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(fontSize: 12, color: _textMuted),
-                  ),
-                ],
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(fontSize: 12, color: _textMuted),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const Icon(Icons.chevron_right, color: Color(0xFF6B7280)),
-          ],
+              const Icon(Icons.chevron_right, color: _textMuted),
+            ],
+          ),
         ),
       ),
     );

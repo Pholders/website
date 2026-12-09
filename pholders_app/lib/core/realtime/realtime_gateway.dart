@@ -7,9 +7,13 @@ typedef RealtimeOrderEventCallback = void Function(
   dynamic payload,
 );
 
-/// Thin wrapper around a Socket.IO client for realtime order events.
+/// Thin wrapper around a Socket.IO client for realtime order events, and
+/// for `notification:new`, which the server sends as each notification is
+/// made.
 ///
-/// Handles order events for active pharmacy screens.
+/// The singleton serves an open order's page. The pharmacy's own feed, for
+/// the bell and the order list, is a second one that lasts the session (see
+/// createPharmacyLiveMiddleware).
 class RealtimeGateway {
   RealtimeGateway({String? wsUrl}) : wsUrl = wsUrl ?? defaultWsUrl;
 
@@ -25,6 +29,7 @@ class RealtimeGateway {
   void connect(
     String token, {
     RealtimeOrderEventCallback? onOrderEvent,
+    void Function(Map<String, dynamic> notification)? onNotification,
     void Function()? onReconnect,
   }) {
     disconnect();
@@ -46,6 +51,12 @@ class RealtimeGateway {
       _socket!
           .on(eventName, (payload) => onOrderEvent?.call(eventName, payload));
     }
+    _socket!.on('notification:new', (payload) {
+      final notification = payload is Map ? payload['notification'] : null;
+      if (notification is Map) {
+        onNotification?.call(Map<String, dynamic>.from(notification));
+      }
+    });
     _socket!.on('connect', (_) {
       if (hasConnected) onReconnect?.call();
       hasConnected = true;

@@ -58,7 +58,8 @@ class PharmacySidebar extends StatelessWidget {
         _SidebarSubItem(label: 'Dashboard', route: AppRoutes.pharmacyDashboard),
         _SidebarSubItem(
             label: 'Prescriptions', route: AppRoutes.pharmacyPrescriptions),
-        _SidebarSubItem(label: 'Orders', route: AppRoutes.pharmacyOrders),
+        _SidebarSubItem(
+            label: 'Manage Orders', route: AppRoutes.pharmacyOrders),
       ],
     ),
     _SidebarSection(

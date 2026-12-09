@@ -1,10 +1,25 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../../../core/network/api_client.dart';
 
 /// What a notification is about. Anything the backend adds later reads as
 /// [other] rather than breaking the list.
-enum NotificationKind { appointment, payment, prescription, review, order, other }
+enum NotificationKind {
+  appointment,
+  payment,
+  prescription,
+  review,
+  order,
+
+  /// A patient asked this pharmacy to dispense a prescription.
+  claim,
+
+  /// The pharmacy's compliance score changed, or it was suspended.
+  compliance,
+  other,
+}
 
 NotificationKind _kindFrom(Object? value) => switch (value?.toString()) {
       'appointment' => NotificationKind.appointment,
@@ -12,6 +27,8 @@ NotificationKind _kindFrom(Object? value) => switch (value?.toString()) {
       'prescription' => NotificationKind.prescription,
       'review' => NotificationKind.review,
       'order' => NotificationKind.order,
+      'prescription_claim' => NotificationKind.claim,
+      'compliance' => NotificationKind.compliance,
       _ => NotificationKind.other,
     };
 
@@ -78,6 +95,18 @@ class DoctorNotificationsRepository {
   final String path;
 
   final ValueNotifier<int> unread = ValueNotifier(0);
+
+  /// Notifications the server sends as they happen, over the socket, so an
+  /// open inbox can show them without reloading.
+  final _arrived = StreamController<DoctorNotification>.broadcast();
+  Stream<DoctorNotification> get arrived => _arrived.stream;
+
+  /// One that has just happened: counted on the bell, and handed to any
+  /// open inbox.
+  void receive(DoctorNotification notification) {
+    if (!notification.isRead) unread.value = unread.value + 1;
+    _arrived.add(notification);
+  }
 
   // ApiClient hands back the response's `data` object itself.
   Future<List<DoctorNotification>> fetch({int limit = 100}) async {

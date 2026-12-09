@@ -25,6 +25,7 @@ List<Middleware<AppState>> createAuthMiddleware({
   required PharmacyAuthRepository pharmacyAuth,
   required TokenStorage tokenStorage,
   Future<void> Function()? beforeDoctorSignOut,
+  Future<void> Function()? beforePharmacySignOut,
 }) {
   Future<void> handleAppStarted(Store<AppState> store) async {
     final token = await tokenStorage.readToken();
@@ -427,6 +428,13 @@ List<Middleware<AppState>> createAuthMiddleware({
         }
         await doctorAuth.logout().timeout(const Duration(seconds: 6));
       } else if (role == AppConstants.rolePharmacy) {
+        if (beforePharmacySignOut != null) {
+          try {
+            await beforePharmacySignOut();
+          } catch (_) {
+            // Never a reason not to sign out.
+          }
+        }
         await pharmacyAuth.logout().timeout(const Duration(seconds: 6));
       }
     } catch (_) {

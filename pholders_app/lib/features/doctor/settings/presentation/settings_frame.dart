@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../shared/theme/app_theme.dart';
 import '../../../../shared/widgets/settings_shell.dart';
-import '../../../../shared/widgets/settings_sidebar.dart';
+import '../../../../shared/widgets/settings_panel_layout.dart';
 
 /// Where each item in the settings sidebar goes.
 void navigateDoctorSettings(BuildContext context, String id) {
@@ -84,9 +84,7 @@ Widget doctorSettingsCard(
   );
 }
 
-/// The doctor's settings frame, as in the design: on the white page, the
-/// pale rounded panel titled "Settings", holding one white card on an aqua
-/// edge. The menu is down the card's left and [child] fills the rest.
+/// The doctor's settings frame: [SettingsPanelLayout] with the doctor's menu.
 class DoctorSettingsLayout extends StatelessWidget {
   const DoctorSettingsLayout({
     super.key,
@@ -95,80 +93,14 @@ class DoctorSettingsLayout extends StatelessWidget {
   });
 
   final String selectedItemId;
-
-  /// The page's content. It is given a bounded height and should scroll
-  /// itself, as [SettingsContentCard] does.
   final Widget child;
-
-  static const _panelBg = Color(0xFFE3F5F6);
-  static const _aqua = Color(0xFF6DD0D8);
 
   @override
   Widget build(BuildContext context) {
-    // A phone has no room for the menu beside the page: the menu took 230px
-    // and left the page about 26px. There the settings home is the menu, and
-    // each page is shown on its own with its back arrow to the menu.
-    final compact =
-        MediaQuery.sizeOf(context).width < AppTheme.mobileBreakpoint;
-    final menu = SettingsSidebar(
-      embedded: true,
+    return SettingsPanelLayout(
       selectedItemId: selectedItemId,
-      onMenuItemSelected: (id) => navigateDoctorSettings(context, id),
-    );
-    final Widget body;
-    if (!compact) {
-      body = Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(width: 230, child: menu),
-          const VerticalDivider(
-              width: 1, thickness: 1, color: Color(0xFFDDEBEC)),
-          Expanded(child: child),
-        ],
-      );
-    } else {
-      body = selectedItemId.isEmpty ? menu : child;
-    }
-
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: Padding(
-        padding: compact
-            ? const EdgeInsets.fromLTRB(12, 0, 12, 12)
-            : const EdgeInsets.fromLTRB(31, 0, 38, 26),
-        child: Container(
-          padding: compact
-              ? const EdgeInsets.fromLTRB(12, 16, 12, 12)
-              : const EdgeInsets.fromLTRB(28, 24, 28, 28),
-          decoration: BoxDecoration(
-            color: _panelBg,
-            borderRadius: BorderRadius.circular(compact ? 20 : 32),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Settings',
-                  style: TextStyle(
-                      fontSize: compact ? 24 : 30, color: Colors.black)),
-              SizedBox(height: compact ? 12 : 20),
-              Expanded(
-                // The aqua shows down the left and along the bottom.
-                child: Container(
-                  padding: const EdgeInsets.only(left: 8, bottom: 8),
-                  decoration: BoxDecoration(
-                    color: _aqua,
-                    borderRadius: BorderRadius.circular(28),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(28),
-                    child: ColoredBox(color: Colors.white, child: body),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      onSelect: (id) => navigateDoctorSettings(context, id),
+      child: child,
     );
   }
 }

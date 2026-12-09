@@ -10,7 +10,6 @@ import 'package:pholders_app/features/pharmacy/dispensing_queue/redux/dispensing
 import 'package:pholders_app/features/pharmacy/orders/data/models/pharmacy_order.dart';
 import 'package:pholders_app/features/pharmacy/orders/redux/orders_actions.dart';
 import 'package:pholders_app/features/pharmacy/prescriptions/data/pharmacy_script.dart';
-import 'package:pholders_app/features/pharmacy/prescriptions/presentation/pharmacy_prescription_detail_page.dart';
 import 'package:pholders_app/features/pharmacy/prescriptions/presentation/pharmacy_prescriptions_page.dart';
 
 /// The shape `GET /prescriptions/pharmacy/claimed` returns.
@@ -179,6 +178,86 @@ void main() {
       expect(find.text('Nothing is ready right now.'), findsOneWidget);
     });
 
+    testWidgets('the progress track sits on the left, with counts',
+        (tester) async {
+      await show(tester, const PharmacyPrescriptionsPage());
+      store.dispatch(DispensingQueueLoadedAction(
+          awaiting: [_script(1), _script(3, patient: 'Thandi Mokoena')],
+          dispensed: [_script(2, patient: 'Sipho Dube')]));
+      store.dispatch(
+          PharmacyOrdersLoadedAction(orders: [_order(20, 'RX-1', 'ready')]));
+      await tester.pump();
+
+      final track = tester.getRect(find.byKey(const ValueKey('scripts-track')));
+      final row = tester.getRect(find.byKey(const ValueKey('script-row-1')));
+      expect(track.right, lessThan(row.left));
+      String count(String step) => tester
+          .widget<Text>(find.byKey(ValueKey('scripts-count-$step')))
+          .data!;
+      expect(count('all'), '3');
+      expect(count('ready'), '1');
+      expect(count('newScript'), '1');
+      expect(count('dispensed'), '1');
+      expect(count('closed'), '0');
+
+      // A step opens its scripts, with the columns that step needs.
+      await tester.tap(find.byKey(const ValueKey('scripts-tab-ready')));
+      await tester.pump();
+      expect(find.text('Naledi Khumalo'), findsOneWidget);
+      expect(find.text('Thandi Mokoena'), findsNothing);
+      expect(find.text('Getting it'), findsOneWidget);
+      expect(find.text('Patient told'), findsOneWidget);
+      expect(find.text('Claimed'), findsNothing);
+      expect(find.text('Hand over'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('scripts-tab-all')));
+      await tester.pump();
+      expect(find.text('Status'), findsOneWidget);
+      expect(find.text('Getting it'), findsNothing);
+    });
+
+    testWidgets('a dispensed script shows its dispense date, never a blank',
+        (tester) async {
+      await show(tester, const PharmacyPrescriptionsPage());
+      // The shape the dispense history sends: no claim date.
+      final history = ClaimedPrescription.fromJson({
+        'prescriptionId': 2,
+        'prescriptionNumber': 'RX-2',
+        'patientName': 'Sipho Dube',
+        'dispensedAt': '2026-11-15T10:00:00Z',
+        'medicines': [
+          {'name': 'Ibuprofen'},
+        ],
+      });
+      store.dispatch(DispensingQueueLoadedAction(
+          awaiting: [_script(1)], dispensed: [history]));
+      await tester.pump();
+
+      final row = find.byKey(const ValueKey('script-row-2'));
+      expect(
+          find.descendant(of: row, matching: find.text('Dispensed 15 Nov')),
+          findsOneWidget);
+      expect(find.descendant(of: row, matching: find.text('—')), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('scripts-tab-dispensed')));
+      await tester.pump();
+      expect(find.text('Claimed'), findsNothing);
+      expect(find.descendant(of: row, matching: find.text('15 Nov')),
+          findsOneWidget);
+    });
+
+    testWidgets('on a narrow screen the track runs across the top',
+        (tester) async {
+      await show(tester, const PharmacyPrescriptionsPage());
+      tester.view.physicalSize = const Size(600, 900);
+      store.dispatch(DispensingQueueLoadedAction(
+          awaiting: [_script(1)], dispensed: const []));
+      await tester.pump();
+      final track = tester.getRect(find.byKey(const ValueKey('scripts-track')));
+      final row = tester.getRect(find.byKey(const ValueKey('script-row-1')));
+      expect(track.bottom, lessThan(row.top));
+    });
+
     testWidgets('no claims yet says how they arrive', (tester) async {
       await show(tester, const PharmacyPrescriptionsPage());
       store.dispatch(
@@ -189,7 +268,7 @@ void main() {
 
     testWidgets('the detail shows patient, medicines, payment and collection',
         (tester) async {
-      await show(tester, const PharmacyPrescriptionDetailPage(prescriptionId: '1'));
+      await show(tester, const PharmacyPrescriptionsPage(openPrescriptionId: '1'));
       store.dispatch(
           DispensingQueueLoadedAction(awaiting: [_script(1)], dispensed: const []));
       store.dispatch(PharmacyOrdersLoadedAction(orders: [
@@ -208,8 +287,73 @@ void main() {
       expect(find.text('Update the order'), findsOneWidget);
     });
 
+    testWidgets('the detail is laid out as an order is', (tester) async {
+      await show(tester, const PharmacyPrescriptionsPage(openPrescriptionId: '1'));
+      tester.view.physicalSize = const Size(1400, 600);
+      store.dispatch(
+          DispensingQueueLoadedAction(awaiting: [_script(1)], dispensed: const []));
+      store.dispatch(PharmacyOrdersLoadedAction(orders: [
+        _order(20, 'RX-1', 'preparing',
+            payment: 'medical_aid', fulfilment: 'delivery'),
+      ]));
+      await tester.pump();
+
+      // Named for the patient, with the way back above. Its own steps
+      // take the place of the list's on the track, and it the table's.
+      final title = find.byKey(const ValueKey('script-title'));
+      expect(tester.widget<Text>(title).data, 'Naledi Khumalo');
+      expect(find.byKey(const ValueKey('script-track')), findsOneWidget);
+      expect(find.byKey(const ValueKey('scripts-track')), findsNothing);
+      expect(find.byKey(const ValueKey('script-row-1')), findsNothing);
+      expect(find.text('Prescription progress'), findsOneWidget);
+      final track = find.byKey(const ValueKey('script-track'));
+      // New and Accepted are behind a script being prepared.
+      expect(find.descendant(of: track, matching: find.byIcon(Icons.check)),
+          findsNWidgets(2));
+      final trackTop = tester.getTopLeft(track).dy;
+      // The heading: the way back, the name, and share, print and call,
+      // in place of the page title and Refresh.
+      final back = find.byIcon(Icons.arrow_back);
+      expect(tester.getCenter(back).dy,
+          closeTo(tester.getCenter(title).dy, 2));
+      expect(find.byTooltip('Share'), findsOneWidget);
+      expect(find.byTooltip('Refresh'), findsNothing);
+      expect(find.text('Prescriptions'), findsNothing);
+      expect(find.text('Naledi Khumalo'), findsNWidgets(2));
+      // Once in the heading, once among the patient's details.
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('script-details-scroll')),
+              matching: find.text('Naledi Khumalo')),
+          findsOneWidget);
+      expect(tester.getBottomLeft(title).dy,
+          lessThan(tester.getTopLeft(track).dy));
+
+      // Only the details scroll.
+      final titleTop = tester.getTopLeft(title).dy;
+      final script = find.byKey(const ValueKey('script-number'));
+      final scriptTop = tester.getTopLeft(script).dy;
+      await tester.drag(find.byKey(const ValueKey('script-details-scroll')),
+          const Offset(0, -200));
+      await tester.pump();
+      expect(tester.getTopLeft(title).dy, titleTop);
+      expect(tester.getTopLeft(track).dy, trackTop);
+      expect(tester.getTopLeft(script).dy, lessThan(scriptTop));
+    });
+
+    testWidgets('a script with no order shows no payment section',
+        (tester) async {
+      await show(tester, const PharmacyPrescriptionsPage(openPrescriptionId: '1'));
+      store.dispatch(
+          DispensingQueueLoadedAction(awaiting: [_script(1)], dispensed: const []));
+      store.dispatch(const PharmacyOrdersLoadedAction(orders: []));
+      await tester.pump();
+      expect(find.text('Collection and Payment'), findsNothing);
+      expect(find.text('Medicines'), findsOneWidget);
+    });
+
     testWidgets('marking it dispensed asks first, then sends it', (tester) async {
-      await show(tester, const PharmacyPrescriptionDetailPage(prescriptionId: '1'));
+      await show(tester, const PharmacyPrescriptionsPage(openPrescriptionId: '1'));
       store.dispatch(
           DispensingQueueLoadedAction(awaiting: [_script(1)], dispensed: const []));
       await tester.pump();
@@ -242,7 +386,7 @@ void main() {
     });
 
     testWidgets('a failed dispense is not reported as done', (tester) async {
-      await show(tester, const PharmacyPrescriptionDetailPage(prescriptionId: '1'));
+      await show(tester, const PharmacyPrescriptionsPage(openPrescriptionId: '1'));
       store.dispatch(
           DispensingQueueLoadedAction(awaiting: [_script(1)], dispensed: const []));
       await tester.pump();
@@ -262,7 +406,7 @@ void main() {
     });
 
     testWidgets('a failed dispense says why', (tester) async {
-      await show(tester, const PharmacyPrescriptionDetailPage(prescriptionId: '1'));
+      await show(tester, const PharmacyPrescriptionsPage(openPrescriptionId: '1'));
       store.dispatch(
           DispensingQueueLoadedAction(awaiting: [_script(1)], dispensed: const []));
       store.dispatch(const DispenseFailedAction(
@@ -272,7 +416,7 @@ void main() {
     });
 
     testWidgets('a script that is not this pharmacy\'s says so', (tester) async {
-      await show(tester, const PharmacyPrescriptionDetailPage(prescriptionId: '99'));
+      await show(tester, const PharmacyPrescriptionsPage(openPrescriptionId: '99'));
       store.dispatch(
           DispensingQueueLoadedAction(awaiting: [_script(1)], dispensed: const []));
       await tester.pump();
