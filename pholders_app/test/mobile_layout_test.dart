@@ -139,6 +139,8 @@ const mustShow = {
   '/pharmacy/prescriptions/13': 'Community-acquired pneumonia',
   '/pharmacy/dashboard': 'Sipho Dlamini',
   '/pharmacy/notifications': 'New order to review',
+  // The Notification Centre is the inbox, at its old address too.
+  '/pharmacy/settings/notifications/center': 'New order to review',
 };
 
 class _Session extends TokenStorage {
@@ -159,6 +161,7 @@ class _NoSocket extends RealtimeGateway {
   @override
   void connect(String token,
       {RealtimeOrderEventCallback? onOrderEvent,
+      void Function(Map<String, dynamic> notification)? onNotification,
       void Function()? onReconnect}) {}
 }
 

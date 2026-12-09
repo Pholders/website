@@ -14,6 +14,8 @@ import 'core/auth/token_storage.dart';
 import 'core/di/service_locator.dart';
 import 'core/network/api_client.dart';
 import 'core/notifications/web_push_middleware.dart';
+import 'core/realtime/pharmacy_live_middleware.dart';
+import 'core/realtime/realtime_gateway.dart';
 import 'core/notifications/web_push_service.dart';
 import 'core/routing/app_router.dart';
 import 'features/auth/data/doctor_auth_repository.dart';
@@ -34,6 +36,7 @@ import 'features/pharmacy/orders/data/orders_repository.dart';
 import 'features/pharmacy/orders/redux/orders_middleware.dart';
 import 'firebase_options.dart';
 import 'shared/theme/app_theme.dart';
+import 'shared/widgets/splash_gate.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -65,6 +68,7 @@ Future<void> main() async {
         pharmacyAuth: sl<PharmacyAuthRepository>(),
         tokenStorage: sl<TokenStorage>(),
         beforeDoctorSignOut: sl<WebPushService>().signOut,
+        beforePharmacySignOut: sl<WebPushService>().signOut,
       ),
       // This browser's notifications follow the doctor's session.
       ...createWebPushMiddleware(sl<WebPushService>()),
@@ -83,6 +87,11 @@ Future<void> main() async {
       ),
       ...createPharmacyOrdersMiddleware(
         repository: sl<OrdersRepository>(),
+      ),
+      // Its own socket, not the order page's, so it lasts the session.
+      ...createPharmacyLiveMiddleware(
+        gateway: RealtimeGateway(),
+        notifications: sl<PharmacyNotificationsRepository>(),
       ),
     ],
   );
@@ -146,6 +155,9 @@ class _PholdersAppState extends State<PholdersApp> {
           debugShowCheckedModeBanner: false,
           theme: AppTheme.lightTheme,
           routerConfig: _router,
+          // The splash screen, with its logo loader, covers signing in,
+          // signing up, signing out and a session's first load.
+          builder: (context, child) => SplashGate(child: child!),
         ),
       ),
     );

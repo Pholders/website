@@ -8,7 +8,7 @@ import '../../firebase_options.dart';
 import '../network/api_client.dart';
 import 'browser_page.dart';
 
-/// Where browser notifications stand for this doctor in this browser.
+/// Where browser notifications stand for this user in this browser.
 enum WebPushStatus {
   /// No web push key in [DefaultFirebaseOptions.webPushVapidKey].
   notConfigured,
@@ -26,10 +26,10 @@ enum WebPushStatus {
   on,
 }
 
-/// Browser notifications for a signed-in doctor, through Firebase Cloud
-/// Messaging.
+/// Browser notifications for a signed-in doctor or pharmacy, through
+/// Firebase Cloud Messaging.
 ///
-/// The backend pushes every notification it puts in the doctor's
+/// The backend pushes every notification it puts in the user's
 /// Notification Centre to each browser registered here. With no PHolders tab
 /// in front, the service worker (web/firebase-messaging-sw.js) shows it as a
 /// system notification. With one in front, [start]'s listener gets it: the
@@ -50,6 +50,19 @@ class WebPushService {
 
   /// This browser's token, as last sent to the backend.
   String? _token;
+
+  /// Whose notifications: 'doctor' or 'pharmacy'. Each has its own
+  /// /users/<role>/push-token and its own Notifications page.
+  String _role = 'doctor';
+
+  /// The role [_token] was registered under, so signing out unregisters it
+  /// from the same place.
+  String? _tokenRole;
+
+  /// Called when someone signs in, before [syncIfAllowed] or [enable].
+  void useRole(String role) {
+    if (role == 'doctor' || role == 'pharmacy') _role = role;
+  }
 
   StreamSubscription<RemoteMessage>? _foreground;
 
@@ -74,17 +87,17 @@ class WebPushService {
       showSystemNotification(
         n.title ?? 'PHolders',
         n.body ?? '',
-        onClick: () => openPath?.call(_linkOf(message)),
+        onClick: () => openPath?.call(_linkOf(message, _role)),
       );
     });
   }
 
   /// The page a push is about. Only paths in this app.
-  static String _linkOf(RemoteMessage message) {
+  static String _linkOf(RemoteMessage message, String role) {
     final link = message.data['link'];
     return link is String && link.startsWith('/') && !link.startsWith('//')
         ? link
-        : '/doctor/notifications';
+        : '/$role/notifications';
   }
 
   Future<WebPushStatus> status() async {
@@ -144,10 +157,12 @@ class WebPushService {
   /// arrives here even if that call failed.
   Future<void> signOut() async {
     final token = _token;
+    final role = _tokenRole ?? _role;
     _token = null;
+    _tokenRole = null;
     if (token != null) {
       try {
-        await _api.delete('/users/doctor/push-token',
+        await _api.delete('/users/$role/push-token',
             body: {'token': token}).timeout(const Duration(seconds: 5));
       } catch (e) {
         debugPrint('Could not unregister browser notifications: $e');
@@ -182,8 +197,10 @@ class WebPushService {
         vapidKey: DefaultFirebaseOptions.webPushVapidKey,
       );
       if (token == null) return;
-      await _api.post('/users/doctor/push-token', body: {'token': token});
+      final role = _role;
+      await _api.post('/users/$role/push-token', body: {'token': token});
       _token = token;
+      _tokenRole = role;
     } catch (e) {
       debugPrint('Could not register browser notifications: $e');
     }

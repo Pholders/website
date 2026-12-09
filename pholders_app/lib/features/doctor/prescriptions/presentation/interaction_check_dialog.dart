@@ -5,6 +5,7 @@ import 'package:redux/redux.dart';
 import '../../../../app/app_state.dart';
 import '../data/models/safety_report.dart';
 import '../redux/prescriptions_actions.dart';
+import '../../../../shared/widgets/logo_loader.dart';
 
 const _textPrimary = Color(0xFF1A2B2B);
 const _textSecondary = Color(0xFF8A9E9E);
@@ -107,7 +108,7 @@ class _InteractionCheckDialogState extends State<InteractionCheckDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CircularProgressIndicator(color: _teal),
+              LogoLoader(),
               SizedBox(height: 14),
               Text('Checking medicines...',
                   style: TextStyle(fontSize: 13, color: _textSecondary)),

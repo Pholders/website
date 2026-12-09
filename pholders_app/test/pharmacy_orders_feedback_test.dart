@@ -59,7 +59,10 @@ void main() {
     await show(tester, [_order(20, 'pending'), _order(21, 'pending')]);
     await tester.tap(find.text('Accept').first);
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '250');
+    await tester.enterText(
+        // The dialog's box, not the page's search.
+        find.descendant(
+            of: find.byType(AlertDialog), matching: find.byType(TextField)), '250');
     await tester.pump();
     await tester.tap(find.widgetWithText(ElevatedButton, 'Accept'));
     await tester.pumpAndSettle();
@@ -95,7 +98,10 @@ void main() {
     await show(tester, [_order(20, 'pending')]);
     await tester.tap(find.text('Decline'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Out of stock');
+    await tester.enterText(
+        // The dialog's box, not the page's search.
+        find.descendant(
+            of: find.byType(AlertDialog), matching: find.byType(TextField)), 'Out of stock');
     await tester.pump();
     await tester.tap(find.widgetWithText(ElevatedButton, 'Decline'));
     await tester.pumpAndSettle();
@@ -107,5 +113,18 @@ void main() {
     expect(find.text('Order #20 declined. The patient is told why.'),
         findsOneWidget);
     await tester.pump(const Duration(seconds: 16));
+  });
+
+  testWidgets('an empty tab says what will appear there and how',
+      (tester) async {
+    await show(tester, const []);
+    expect(find.text('No orders yet.'), findsOneWidget);
+    expect(find.textContaining('When a patient sends a script'), findsOneWidget);
+
+    await tester.tap(find.text('Ready'));
+    await tester.pump();
+    expect(find.text('Nothing ready.'), findsOneWidget);
+    expect(find.textContaining('until the patient collects them'),
+        findsOneWidget);
   });
 }

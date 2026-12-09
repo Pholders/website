@@ -7,6 +7,7 @@ import '../../../../core/routing/app_routes.dart';
 import '../../../../shared/theme/app_theme.dart';
 import '../../../../shared/widgets/app_feedback.dart';
 import '../data/doctor_notifications_repository.dart';
+import '../../../../shared/widgets/logo_loader.dart';
 
 /// The doctor's notifications: bookings to accept, cancellations and moves,
 /// dispensed scripts and new reviews, from /users/doctor/notifications.
@@ -129,7 +130,7 @@ class _DoctorNotificationsPageState extends State<DoctorNotificationsPage> {
                     if (_loading)
                       const Padding(
                         padding: EdgeInsets.only(top: 40),
-                        child: Center(child: CircularProgressIndicator(color: Color(0xFF309CA3))),
+                        child: Center(child: LogoLoader()),
                       )
                     else if (_error != null)
                       _buildErrorState()
@@ -567,7 +568,10 @@ class _DoctorNotificationsPageState extends State<DoctorNotificationsPage> {
         NotificationKind.prescription => Icons.medication,
         NotificationKind.review => Icons.star_rounded,
         NotificationKind.order => Icons.shopping_cart,
-        NotificationKind.other => Icons.info,
+        NotificationKind.claim ||
+        NotificationKind.compliance ||
+        NotificationKind.other =>
+          Icons.info,
       };
 
   String _formatTimestamp(DateTime timestamp) {

@@ -11,6 +11,8 @@ import '../../../../shared/widgets/app_feedback.dart';
 import '../../orders/data/models/pharmacy_order.dart';
 import '../data/models/claimed_prescription.dart';
 import '../redux/dispensing_actions.dart';
+import '../../../../shared/widgets/logo_loader.dart';
+import '../../../../shared/widgets/page_search_field.dart';
 
 /// Dispensing Queue — scripts patients have sent to this pharmacy.
 ///
@@ -38,17 +40,28 @@ class _DispensingQueuePageState extends State<DispensingQueuePage> {
 
   final List<String> _tabs = ['All', 'Awaiting', 'Dispensed'];
 
+  /// What the header's search holds: it narrows the open tab's rows.
+  String _query = '';
+
+  bool _matches(_Row row) {
+    final p = row.prescription;
+    return matchesSearch(_query, [
+      p.patientName,
+      p.number,
+      p.diagnosis,
+      for (final m in p.medicines) m.name,
+    ]);
+  }
+
   List<_Row> _rows(_QueueViewModel vm) {
     final awaiting = vm.awaiting.map((p) => _Row(p, dispensed: false));
     final dispensed = vm.dispensed.map((p) => _Row(p, dispensed: true));
-    switch (_selectedTab) {
-      case 1:
-        return awaiting.toList();
-      case 2:
-        return dispensed.toList();
-      default:
-        return [...awaiting, ...dispensed];
-    }
+    final rows = switch (_selectedTab) {
+      1 => awaiting.toList(),
+      2 => dispensed.toList(),
+      _ => [...awaiting, ...dispensed],
+    };
+    return rows.where(_matches).toList();
   }
 
   @override
@@ -78,7 +91,15 @@ class _DispensingQueuePageState extends State<DispensingQueuePage> {
   }
 
   Widget _buildHeader(_QueueViewModel vm) {
-    return Row(
+    // The search sits beside the title, or under it on a narrow screen.
+    final narrow = MediaQuery.sizeOf(context).width < 900;
+    final search = PageSearchField(
+      key: const ValueKey('queue-search'),
+      hint: 'Search patient, script number or medicine',
+      width: narrow ? null : 280,
+      onChanged: (q) => setState(() => _query = q),
+    );
+    final row = Row(
       children: [
         const Expanded(
           child: Column(
@@ -95,10 +116,16 @@ class _DispensingQueuePageState extends State<DispensingQueuePage> {
             ],
           ),
         ),
+        if (!narrow) ...[search, const SizedBox(width: 16)],
         Text('${vm.awaiting.length} in queue',
             style: const TextStyle(
                 fontSize: 13, fontWeight: FontWeight.w500, color: _textMuted)),
       ],
+    );
+    if (!narrow) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [row, const SizedBox(height: 12), search],
     );
   }
 
@@ -215,7 +242,7 @@ class _DispensingQueuePageState extends State<DispensingQueuePage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CircularProgressIndicator(color: _teal),
+            LogoLoader(),
             SizedBox(height: 14),
             // The API sleeps when idle, so a first load can take ~30s.
             Text('Loading the queue...',
@@ -231,6 +258,16 @@ class _DispensingQueuePageState extends State<DispensingQueuePage> {
         title: vm.errorMessage!,
         action:
             TextButton(onPressed: vm.onRefresh, child: const Text('Try again')),
+      );
+    }
+
+    if (data.isEmpty && _query.trim().isNotEmpty) {
+      return _message(
+        icon: Icons.search_off,
+        title: _selectedTab == 0
+            ? 'No scripts match "${_query.trim()}".'
+            : 'No ${_tabs[_selectedTab].toLowerCase()} scripts match '
+                '"${_query.trim()}".',
       );
     }
 

@@ -5,6 +5,7 @@ import '../../../../core/network/api_exception.dart';
 import '../../../auth/data/doctor_auth_repository.dart';
 import '../../../auth/data/models/doctor_activity.dart';
 import 'settings_frame.dart';
+import '../../../../shared/widgets/logo_loader.dart';
 
 class LoginActivityPage extends StatefulWidget {
   const LoginActivityPage({super.key});
@@ -38,7 +39,7 @@ class _LoginActivityPageState extends State<LoginActivityPage> {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const Padding(
                   padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Center(child: CircularProgressIndicator()),
+                  child: Center(child: LogoLoader()),
                 );
               }
               if (snapshot.hasError) {

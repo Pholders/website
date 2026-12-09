@@ -15,6 +15,7 @@ class ClaimedPrescription extends Equatable {
     this.patientPhone,
     this.diagnosis,
     this.claimedAt,
+    this.dispensedAt,
     this.medicines = const [],
   });
 
@@ -27,7 +28,11 @@ class ClaimedPrescription extends Equatable {
       patientEmail: _asString(json['patientEmail']),
       patientPhone: _asString(json['patientPhone']),
       diagnosis: _asString(json['diagnosis']),
-      claimedAt: DateTime.tryParse(_asString(json['claimedAt']) ?? ''),
+      claimedAt: DateTime.tryParse(
+          _asString(json['claimedAt'] ?? json['claimed_at']) ?? ''),
+      // Only the dispense history sends this, and it sends no claim date.
+      dispensedAt: DateTime.tryParse(
+          _asString(json['dispensedAt'] ?? json['dispensed_at']) ?? ''),
       medicines: rawMedicines is List
           ? rawMedicines
               .whereType<Map<String, dynamic>>()
@@ -44,6 +49,9 @@ class ClaimedPrescription extends Equatable {
   final String? patientPhone;
   final String? diagnosis;
   final DateTime? claimedAt;
+
+  /// When it was handed over; null until it is dispensed.
+  final DateTime? dispensedAt;
   final List<DispensableMedicine> medicines;
 
   ClaimedPrescription withMedicines(List<DispensableMedicine> value) {
@@ -55,6 +63,7 @@ class ClaimedPrescription extends Equatable {
       patientPhone: patientPhone,
       diagnosis: diagnosis,
       claimedAt: claimedAt,
+      dispensedAt: dispensedAt,
       medicines: value,
     );
   }
@@ -77,7 +86,7 @@ class ClaimedPrescription extends Equatable {
   }
 
   @override
-  List<Object?> get props => [id, number, patientName, claimedAt];
+  List<Object?> get props => [id, number, patientName, claimedAt, dispensedAt];
 
   static String? _asString(dynamic v) {
     if (v == null) return null;

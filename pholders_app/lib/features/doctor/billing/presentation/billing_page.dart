@@ -13,6 +13,7 @@ import '../../../../shared/widgets/app_feedback.dart';
 import '../data/billing_repository.dart';
 import 'pdf_download_stub.dart'
     if (dart.library.html) 'pdf_download_web.dart';
+import '../../../../shared/widgets/logo_loader.dart';
 
 // ─── Status helpers ───────────────────────────────────────────────────────────
 ({Color bg, Color fg, String label}) _statusStyle(TxStatus s) => switch (s) {
@@ -167,7 +168,7 @@ class _BillingBodyState extends State<_BillingBody> {
           if (_loading)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 48),
-              child: Center(child: CircularProgressIndicator(color: AppColors.activeTeal)),
+              child: Center(child: LogoLoader()),
             )
           else if (_error != null)
             _LoadError(message: _error!, onRetry: _load)

@@ -232,6 +232,42 @@ void main() {
     expect(find.text('Mark Ready'), findsNothing);
   });
 
+  testWidgets('the totals sit in one card, each with its icon, as on the '
+      'dashboard', (tester) async {
+    await _show(
+        tester,
+        _FakeRepo([
+          _row(id: 1, name: 'Amoxicillin'),
+          _row(id: 2, name: 'Paracetamol', onHand: 4),
+          _row(id: 3, name: 'Ibuprofen', onHand: 0),
+        ]));
+    final card = find.byKey(const ValueKey('inventory-summary'));
+    for (final label in [
+      'Items in Stock List',
+      'Low Stock',
+      'Out of Stock',
+      'Expiring Soon',
+      'Expired',
+    ]) {
+      final stat = find.byKey(ValueKey('inventory-stat-$label'));
+      expect(find.descendant(of: card, matching: stat), findsOneWidget);
+      // An icon over each count.
+      expect(
+          find.descendant(
+              of: stat,
+              matching: find.byWidgetPredicate(
+                  (w) => w is Icon || w is Image)),
+          findsOneWidget);
+    }
+    // Side by side, in one row.
+    final first = tester.getCenter(
+        find.byKey(const ValueKey('inventory-stat-Items in Stock List')));
+    final last =
+        tester.getCenter(find.byKey(const ValueKey('inventory-stat-Expired')));
+    expect(last.dy, closeTo(first.dy, 1));
+    expect(last.dx, greaterThan(first.dx));
+  });
+
   testWidgets('with nothing in stock it says how to start', (tester) async {
     await _show(tester, _FakeRepo([]));
     expect(find.textContaining('No stock yet'), findsOneWidget);

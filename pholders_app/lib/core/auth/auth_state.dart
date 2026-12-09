@@ -15,6 +15,7 @@ class AuthState extends Equatable {
     this.isLoading = false,
     this.isSigningIn = false,
     this.isSigningOut = false,
+    this.isSigningUp = false,
     this.errorMessage,
     this.isRestoring = true,
     this.signupEmail,
@@ -57,6 +58,11 @@ class AuthState extends Equatable {
   /// True from the click on sign out until the server has ended the
   /// session. The local session is gone already; the splash covers the wait.
   final bool isSigningOut;
+
+  /// True while a sign-up, or the check of its emailed activation code, is
+  /// with the server. The splash screen covers the wait, as it does for
+  /// signing in. Resending a code does not set it.
+  final bool isSigningUp;
 
   /// Non-null when the last auth operation failed.
   final String? errorMessage;
@@ -102,6 +108,7 @@ class AuthState extends Equatable {
     bool? isLoading,
     bool? isSigningIn,
     bool? isSigningOut,
+    bool? isSigningUp,
     String? errorMessage,
     bool? isRestoring,
     String? signupEmail,
@@ -123,6 +130,7 @@ class AuthState extends Equatable {
       isLoading: isLoading ?? this.isLoading,
       isSigningIn: isSigningIn ?? this.isSigningIn,
       isSigningOut: isSigningOut ?? this.isSigningOut,
+      isSigningUp: isSigningUp ?? this.isSigningUp,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       isRestoring: isRestoring ?? this.isRestoring,
       signupEmail: clearSignup ? null : (signupEmail ?? this.signupEmail),
@@ -146,6 +154,7 @@ class AuthState extends Equatable {
         isLoading,
         isSigningIn,
         isSigningOut,
+        isSigningUp,
         errorMessage,
         isRestoring,
         signupEmail,

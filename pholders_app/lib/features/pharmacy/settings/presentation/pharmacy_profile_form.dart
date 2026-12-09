@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/network/api_exception.dart';
-import '../../../../core/routing/app_routes.dart';
 import '../../../../shared/utils/responsive_helper.dart';
 import '../../../../shared/widgets/app_feedback.dart';
-import '../../../../shared/widgets/settings_sidebar.dart';
+import '../../../../shared/widgets/settings_shell.dart';
 import '../data/pharmacy_profile.dart';
+import 'pharmacy_settings_frame.dart';
+
+export 'pharmacy_settings_frame.dart' show openPharmacySetting;
+import '../../../../shared/widgets/logo_loader.dart';
 
 const Color _teal = Color(0xFF309CA3);
 const Color _tealBorder = Color(0xFF6DD0D8);
@@ -41,23 +43,6 @@ class ProfileSection {
   const ProfileSection(this.title, this.fields);
   final String? title;
   final List<ProfileField> fields;
-}
-
-/// The settings sidebar's routes, shared by every pharmacy settings page.
-void openPharmacySetting(BuildContext context, String id) {
-  final route = switch (id) {
-    'personal_information' => AppRoutes.pharmacySettingsPersonalInfo,
-    'pharmacy_details' => AppRoutes.pharmacySettingsPharmacyDetails,
-    'professional' => AppRoutes.pharmacySettingsProfessional,
-    'profile' => AppRoutes.pharmacySettingsProfile,
-    'notification_settings' ||
-    'preferences_notifications' =>
-      AppRoutes.pharmacySettingsNotifications,
-    'notification_center' => AppRoutes.pharmacySettingsNotificationCenter,
-    'linked_services' => AppRoutes.pharmacySettingsLinkedServices,
-    _ => null,
-  };
-  if (route != null) context.go(route);
 }
 
 /// A pharmacy settings page whose fields load from, and save to, the
@@ -230,107 +215,48 @@ class _PharmacyProfileFormState extends State<PharmacyProfileForm> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _fieldBg,
-      body: SettingsWithMenu(
-        onBack: () => context.go(AppRoutes.pharmacySettings),
-        menu: SettingsSidebar(
-          selectedItemId: widget.selectedItemId,
-          onMenuItemSelected: (id) => openPharmacySetting(context, id),
-        ),
-        child: SingleChildScrollView(
-          padding: EdgeInsets.all(_compact ? 12 : 24),
-          child: _card(),
+    return PharmacySettingsLayout(
+      selectedItemId: widget.selectedItemId,
+      child: Form(
+        key: _form,
+        child: pharmacySettingsCard(
+          context,
+          title: widget.title,
+          trailing: _profile == null ? null : _saveButton(compact: true),
+          children: _content(),
         ),
       ),
     );
   }
 
-  Widget _card() {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(25),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(25),
-        ),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(width: 11, color: _tealBorder),
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.all(_compact ? 16 : 28),
-                  child: _body(),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _body() {
-    final header = Row(children: [
-      Expanded(
-        child: Text(
-          widget.title,
-          style: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            color: _textDark,
-          ),
-        ),
-      ),
-      if (_profile != null) _saveButton(compact: true),
-    ]);
-
+  List<Widget> _content() {
     if (_loading) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          header,
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 48),
-            child: Center(child: CircularProgressIndicator(color: _teal)),
-          ),
-        ],
-      );
+      return const [
+        Padding(
+          padding: EdgeInsets.symmetric(vertical: 48),
+          child: Center(child: LogoLoader()),
+        ),
+      ];
     }
     final loadError = _loadError;
     if (loadError != null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          header,
-          const SizedBox(height: 32),
-          Text(loadError, style: const TextStyle(color: _textMuted)),
-          TextButton(onPressed: _load, child: const Text('Try again')),
-        ],
-      );
+      return [
+        const SizedBox(height: 14),
+        Text(loadError, style: const TextStyle(color: _textMuted)),
+        TextButton(onPressed: _load, child: const Text('Try again')),
+      ];
     }
-
-    return Form(
-      key: _form,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          header,
-          const SizedBox(height: 24),
-          for (final section in widget.sections) ...[
-            if (section.title != null) _sectionTitle(section.title!),
-            for (final field in section.fields) _textField(field),
-            const SizedBox(height: 12),
-          ],
-          if (widget.includeHours) ..._hours(),
-          if (widget.includeServices) ..._services(),
-          const SizedBox(height: 8),
-          Align(alignment: Alignment.centerRight, child: _saveButton()),
-        ],
-      ),
-    );
+    return [
+      for (final section in widget.sections) ...[
+        if (section.title != null) _sectionTitle(section.title!),
+        for (final field in section.fields) _textField(field),
+        const SizedBox(height: 12),
+      ],
+      if (widget.includeHours) ..._hours(),
+      if (widget.includeServices) ..._services(),
+      const SizedBox(height: 8),
+      Align(alignment: Alignment.centerRight, child: _saveButton()),
+    ];
   }
 
   List<Widget> _hours() {
@@ -383,14 +309,7 @@ class _PharmacyProfileFormState extends State<PharmacyProfileForm> {
 
   Widget _sectionTitle(String text) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        child: Text(
-          text,
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-            color: _textDark,
-          ),
-        ),
+        child: SettingsSectionTitle(text),
       );
 
   Widget _textField(ProfileField field) {

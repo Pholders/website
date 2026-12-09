@@ -13,6 +13,7 @@ import '../../../../shared/widgets/settings_shell.dart';
 import '../../../auth/data/doctor_auth_repository.dart';
 import '../../../auth/data/models/doctor_activity.dart';
 import 'settings_frame.dart';
+import '../../../../shared/widgets/logo_loader.dart';
 
 /// Security Settings (tab 0) and Device Management (tab 1).
 ///
@@ -644,7 +645,7 @@ class _DeviceManagementState extends State<_DeviceManagement> {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Padding(
                 padding: EdgeInsets.symmetric(vertical: 24),
-                child: Center(child: CircularProgressIndicator()),
+                child: Center(child: LogoLoader()),
               );
             }
             if (snapshot.hasError) {

@@ -113,7 +113,7 @@ class AppSidebar extends StatelessWidget {
       route: AppRoutes.pharmacyPrescriptions,
     ),
     _SidebarItem(
-      label: 'Orders',
+      label: 'Manage Orders',
       iconAsset: 'assets/billing-icon.png',
       route: AppRoutes.pharmacyOrders,
     ),

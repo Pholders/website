@@ -10,6 +10,8 @@ import '../../../../shared/utils/responsive_helper.dart';
 import '../../../../shared/widgets/app_feedback.dart';
 import '../data/inventory_item.dart';
 import '../data/inventory_repository.dart';
+import '../../../../shared/widgets/logo_loader.dart';
+import '../../../../shared/widgets/stats_bar.dart';
 
 /// Stock management: what the pharmacy has on its shelves.
 ///
@@ -285,38 +287,45 @@ class _InventoryBodyState extends State<_InventoryBody> {
     );
   }
 
+  /// The totals, laid out as the dashboard's: one card on the teal edge,
+  /// an icon over each count, with what it counts beneath.
   Widget _buildSummary() {
     final summary = _summary;
     String count(int Function(InventorySummary) pick) =>
         summary == null ? '–' : '${pick(summary)}';
-    return Wrap(
-      spacing: 12,
-      runSpacing: 12,
-      children: [
-        _StatTile(
-          label: 'Items in stock list',
+    return StatsBar(
+      key: const ValueKey('inventory-summary'),
+      keyPrefix: 'inventory',
+      items: [
+        StatItem(
+          label: 'Items in Stock List',
           value: count((s) => s.totalActive),
-          colour: _teal,
+          subtitle: 'Medicines you keep',
+          icon: StatsBar.asset('assets/pill-icon.png'),
         ),
-        _StatTile(
-          label: 'Low stock',
+        StatItem(
+          label: 'Low Stock',
           value: count((s) => s.lowStock),
-          colour: _lowOrange,
+          subtitle: 'At or below reorder level',
+          icon: StatsBar.icon(Icons.trending_down),
         ),
-        _StatTile(
-          label: 'Out of stock',
+        StatItem(
+          label: 'Out of Stock',
           value: count((s) => s.outOfStock),
-          colour: _outRed,
+          subtitle: 'None left on hand',
+          icon: StatsBar.icon(Icons.remove_shopping_cart_outlined),
         ),
-        _StatTile(
-          label: 'Expiring in $expiringSoonDays days',
+        StatItem(
+          label: 'Expiring Soon',
           value: count((s) => s.expiringSoon),
-          colour: _lowOrange,
+          subtitle: 'Within $expiringSoonDays days',
+          icon: StatsBar.icon(Icons.schedule),
         ),
-        _StatTile(
+        StatItem(
           label: 'Expired',
           value: count((s) => s.expired),
-          colour: _outRed,
+          subtitle: 'Past their expiry date',
+          icon: StatsBar.icon(Icons.event_busy_outlined),
         ),
       ],
     );
@@ -426,7 +435,7 @@ class _InventoryBodyState extends State<_InventoryBody> {
 
   Widget _buildRows() {
     if (_loading && _items.isEmpty) {
-      return const Center(child: CircularProgressIndicator(color: _teal));
+      return const Center(child: LogoLoader());
     }
     final error = _error;
     if (error != null) {
@@ -682,49 +691,6 @@ class _ColHeader extends StatelessWidget {
         fontSize: 12,
         fontWeight: FontWeight.w600,
         color: _textMuted,
-      ),
-    );
-  }
-}
-
-class _StatTile extends StatelessWidget {
-  const _StatTile({
-    required this.label,
-    required this.value,
-    required this.colour,
-  });
-
-  final String label;
-  final String value;
-  final Color colour;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 170,
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border(left: BorderSide(color: colour, width: 4)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              color: _textDark,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: const TextStyle(fontSize: 12, color: _textMuted),
-          ),
-        ],
       ),
     );
   }
