@@ -9,6 +9,7 @@ import 'app_sidebar.dart';
 import 'app_top_navbar.dart';
 import 'doctor_search_scope.dart';
 import 'pharmacy_sidebar.dart';
+import 'push_permission_prompt.dart';
 
 /// The shared authenticated shell that wraps every protected page.
 ///
@@ -118,7 +119,9 @@ class _ShellLayoutState extends State<ShellLayout> {
         scale < 1;
 
     final shell = Builder(builder: _buildShell);
-    final scoped = DoctorSearchScope(query: _query, child: shell);
+    final scoped = PushPermissionPrompt(
+      child: DoctorSearchScope(query: _query, child: shell),
+    );
     return fit
         ? ShellLayout.fitToWindow(context: context, scale: scale, child: scoped)
         : scoped;

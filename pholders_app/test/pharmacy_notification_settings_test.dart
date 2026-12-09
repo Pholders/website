@@ -12,6 +12,7 @@ import 'package:pholders_app/app/app_state.dart';
 import 'package:pholders_app/core/auth/auth_actions.dart';
 import 'package:pholders_app/core/auth/token_storage.dart';
 import 'package:pholders_app/core/network/api_client.dart';
+import 'package:pholders_app/core/notifications/web_push_service.dart';
 import 'package:pholders_app/core/realtime/pharmacy_live_middleware.dart';
 import 'package:pholders_app/core/realtime/realtime_gateway.dart';
 import 'package:pholders_app/features/pharmacy/notifications/data/pharmacy_notifications_repository.dart';
@@ -69,6 +70,20 @@ class _Server implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+/// This browser's notifications as the settings page sees them.
+class _Push extends WebPushService {
+  _Push(this.answer, {this.error})
+      : super(ApiClient(tokenStorage: const _NoSession()));
+  final WebPushStatus answer;
+  final String? error;
+
+  @override
+  Future<WebPushStatus> status() async => answer;
+
+  @override
+  String? get registrationError => error;
+}
+
 /// Records what the live feed asks of the socket.
 class _Gateway extends RealtimeGateway {
   _Gateway() : super(wsUrl: 'ws://test');
@@ -97,7 +112,8 @@ void main() {
   group('Notification Settings', () {
     late _Server server;
 
-    Future<void> show(WidgetTester tester, _Server s) async {
+    Future<void> show(WidgetTester tester, _Server s,
+        {WebPushService? push}) async {
       tester.view.physicalSize = const Size(1400, 1000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -113,7 +129,8 @@ void main() {
           tokenStorage: const _NoSession(),
           dio: Dio()..httpClientAdapter = server));
       await tester.pumpWidget(MaterialApp(
-          home: PharmacyNotificationSettingsPage(repository: repo)));
+          home: PharmacyNotificationSettingsPage(
+              repository: repo, push: push)));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -174,6 +191,33 @@ void main() {
           findsOneWidget);
       expect(find.text('Try again'), findsNothing);
       expect(find.byKey(const ValueKey('notify-newOrders')), findsNothing);
+    });
+
+    bool browserOn(WidgetTester tester) => tester
+        .widget<Switch>(find.descendant(
+            of: find.byKey(const ValueKey('browser-notifications')),
+            matching: find.byType(Switch)))
+        .value;
+
+    testWidgets('after a reload, browser notifications still read as on',
+        (tester) async {
+      // The status waits for this browser to register again, so the page
+      // shows what the browser has, not the gap while it re-registers.
+      await show(tester, _Server(), push: _Push(WebPushStatus.on));
+      await tester.pumpAndSettle();
+      expect(browserOn(tester), isTrue);
+    });
+
+    testWidgets("a server that refuses this browser says why", (tester) async {
+      await show(tester, _Server(),
+          push: _Push(WebPushStatus.off,
+              error: 'No pharmacy profile for this account'));
+      await tester.pumpAndSettle();
+      expect(browserOn(tester), isFalse);
+      expect(
+          find.text('This browser could not be registered for notifications: '
+              'No pharmacy profile for this account'),
+          findsOneWidget);
     });
   });
 

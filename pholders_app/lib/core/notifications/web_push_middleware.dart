@@ -22,6 +22,8 @@ List<Middleware<AppState>> createWebPushMiddleware(WebPushService push) {
           role == AppConstants.rolePharmacy) {
         push.useRole(role!);
         push.syncIfAllowed();
+        // Only a real sign-in offers notifications, not a page reload.
+        if (action is LoginSuccessAction) push.markSignedIn();
       } else if (action is SessionExpiredAction) {
         push.forget();
       }
