@@ -5,6 +5,7 @@ import 'package:pholders_app/core/routing/app_routes.dart';
 import 'package:pholders_app/features/pharmacy/settings/presentation/pharmacy_settings_page.dart';
 import 'package:pholders_app/shared/pages/linked_services_page.dart';
 import 'package:pholders_app/shared/widgets/settings_panel_layout.dart';
+import 'package:pholders_app/shared/widgets/settings_sidebar.dart';
 
 /// The pharmacy's settings used the doctor's menu: fees, security and support
 /// pages that went nowhere, and no way to reach Pharmacy Details.
@@ -38,7 +39,10 @@ void main() {
 
   testWidgets('the menu lists only pharmacy pages', (tester) async {
     await show(tester, AppRoutes.pharmacySettings);
-    expect(find.byType(SettingsPanelLayout), findsOneWidget);
+    // A second sidebar beside the page, not a panel around both.
+    expect(find.byType(SettingsSidebar), findsOneWidget);
+    expect(find.byType(SettingsPanelLayout), findsNothing);
+    // Every section starts open, so no page is hidden.
     for (final label in [
       'Personal Information',
       'Pharmacy Details',
@@ -49,7 +53,13 @@ void main() {
     ]) {
       expect(find.text(label), findsWidgets, reason: label);
     }
-    for (final label in ['Fees Setup', 'Security Settings', 'Help Center']) {
+    for (final label in [
+      'Fees Setup',
+      'Security',
+      'Security Settings',
+      'Support & Legal',
+      'Help Center',
+    ]) {
       expect(find.text(label), findsNothing, reason: label);
     }
   });
@@ -83,9 +93,21 @@ void main() {
 
   testWidgets('Linked Services shows the pharmacy menu', (tester) async {
     await show(tester, AppRoutes.pharmacySettingsLinkedServices);
+    expect(find.byKey(const ValueKey('pharmacy-settings-menu')), findsOneWidget);
     expect(find.text('Pharmacy Details'), findsOneWidget);
     expect(find.text('Fees Setup'), findsNothing);
     expect(find.text('Manage Integrations'), findsNothing);
+  });
+
+  testWidgets('a section closes and opens again', (tester) async {
+    await show(tester, AppRoutes.pharmacySettings);
+    await tester.tap(find.text('Notifications'));
+    await tester.pumpAndSettle();
+    expect(find.text('Notification Centre'), findsNothing);
+    expect(find.text('Personal Information'), findsOneWidget);
+    await tester.tap(find.text('Notifications'));
+    await tester.pumpAndSettle();
+    expect(find.text('Notification Centre'), findsOneWidget);
   });
 
   testWidgets('on a phone the settings home is the menu', (tester) async {

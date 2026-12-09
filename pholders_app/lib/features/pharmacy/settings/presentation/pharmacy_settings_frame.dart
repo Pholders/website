@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../shared/models/settings_menu_item.dart';
 import '../../../../shared/theme/app_theme.dart';
-import '../../../../shared/widgets/settings_panel_layout.dart';
+import '../../../../shared/widgets/settings_sidebar.dart';
 import '../../../../shared/widgets/settings_shell.dart';
 
 /// The pharmacy's settings menu. Only pages a pharmacy has: the doctor's
@@ -60,9 +60,11 @@ void openPharmacySetting(BuildContext context, String id) {
   if (route != null) context.go(route);
 }
 
-/// The pharmacy's settings frame: the same panel as the doctor's, with the
-/// pharmacy's menu. [selectedItemId] is empty on the settings home, which on
-/// a phone shows the menu alone.
+/// The pharmacy's settings frame: the settings menu as a second sidebar,
+/// beside the app's own, and the page placed straight on the white page
+/// beside it, with no panel or card around it. [selectedItemId] is empty on
+/// the settings home, which on a phone shows the menu alone; every other
+/// page there is shown on its own, with its back arrow to the menu.
 class PharmacySettingsLayout extends StatelessWidget {
   const PharmacySettingsLayout({
     super.key,
@@ -71,16 +73,45 @@ class PharmacySettingsLayout extends StatelessWidget {
   });
 
   final String selectedItemId;
+
+  /// The page. It is given a bounded height and should scroll itself, as
+  /// [SettingsContentCard] does.
   final Widget child;
+
+  /// A line of text this long is still easy to read.
+  static const _maxContentWidth = 920.0;
 
   @override
   Widget build(BuildContext context) {
-    return SettingsPanelLayout(
-      selectedItemId: selectedItemId,
+    final menu = SettingsSidebar(
+      key: const ValueKey('pharmacy-settings-menu'),
       items: pharmacySettingsMenu,
-      onSelect: (id) => openPharmacySetting(context, id),
-      child: child,
+      selectedItemId: selectedItemId.isEmpty ? null : selectedItemId,
+      onMenuItemSelected: (id) => openPharmacySetting(context, id),
     );
+    final compact =
+        MediaQuery.sizeOf(context).width < AppTheme.mobileBreakpoint;
+    final Widget body;
+    if (compact) {
+      body = selectedItemId.isEmpty ? SizedBox.expand(child: menu) : child;
+    } else {
+      body = Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          menu,
+          Expanded(
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: _maxContentWidth),
+                child: child,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    return Scaffold(backgroundColor: Colors.white, body: body);
   }
 }
 
