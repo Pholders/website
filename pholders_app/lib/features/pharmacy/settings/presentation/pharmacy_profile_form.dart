@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/di/service_locator.dart';
@@ -45,6 +48,25 @@ class ProfileSection {
   final List<ProfileField> fields;
 }
 
+/// A file the pharmacy chose as its logo.
+typedef PickedLogo = ({Uint8List bytes, String name});
+
+/// Asks the pharmacy for an image file; null when they cancel.
+typedef LogoPicker = Future<PickedLogo?> Function();
+
+Future<PickedLogo?> _pickWithBrowser() async {
+  final result = await FilePicker.platform.pickFiles(
+    type: FileType.custom,
+    allowedExtensions: logoTypes.keys.toList(),
+    // The web has no path to read back from, so ask for the bytes.
+    withData: true,
+  );
+  final file = result?.files.singleOrNull;
+  final bytes = file?.bytes;
+  if (file == null || bytes == null) return null;
+  return (bytes: bytes, name: file.name);
+}
+
 /// A pharmacy settings page whose fields load from, and save to, the
 /// pharmacy's record on the server.
 class PharmacyProfileForm extends StatefulWidget {
@@ -55,7 +77,9 @@ class PharmacyProfileForm extends StatefulWidget {
     this.sections = const [],
     this.includeHours = false,
     this.includeServices = false,
+    this.includeLogo = false,
     this.repository,
+    this.pickLogo,
   });
 
   final String title;
@@ -68,8 +92,15 @@ class PharmacyProfileForm extends StatefulWidget {
   /// Delivery, delivery radius, website and description.
   final bool includeServices;
 
+  /// The pharmacy's logo, which patients see beside its name. It uploads
+  /// as soon as it is chosen, apart from Save.
+  final bool includeLogo;
+
   /// Injected by tests; the app uses the registered one.
   final PharmacyProfileRepository? repository;
+
+  /// Injected by tests; the app opens the browser's file chooser.
+  final LogoPicker? pickLogo;
 
   @override
   State<PharmacyProfileForm> createState() => _PharmacyProfileFormState();
@@ -89,6 +120,8 @@ class _PharmacyProfileFormState extends State<PharmacyProfileForm> {
   bool _delivers = false;
 
   PharmacyProfile? _profile;
+  bool _logoBusy = false;
+  String? _logoProblem;
   bool _loading = true;
   bool _saving = false;
   String? _loadError;
@@ -247,6 +280,7 @@ class _PharmacyProfileFormState extends State<PharmacyProfileForm> {
       ];
     }
     return [
+      if (widget.includeLogo) _logo(),
       for (final section in widget.sections) ...[
         if (section.title != null) _sectionTitle(section.title!),
         for (final field in section.fields) _textField(field),
@@ -257,6 +291,187 @@ class _PharmacyProfileFormState extends State<PharmacyProfileForm> {
       const SizedBox(height: 8),
       Align(alignment: Alignment.centerRight, child: _saveButton()),
     ];
+  }
+
+  // ─── Logo ──────────────────────────────────────────────────────────────────
+
+  Future<void> _chooseLogo() async {
+    final picked = await (widget.pickLogo ?? _pickWithBrowser)();
+    if (picked == null || !mounted) return;
+    final dot = picked.name.lastIndexOf('.');
+    final type = dot < 0
+        ? null
+        : logoTypes[picked.name.substring(dot + 1).toLowerCase()];
+    if (type == null) {
+      setState(() => _logoProblem = 'Choose a JPEG, PNG or WEBP image.');
+      return;
+    }
+    if (picked.bytes.lengthInBytes > maxLogoBytes) {
+      final mb = (picked.bytes.lengthInBytes / (1024 * 1024))
+          .toStringAsFixed(1);
+      setState(() => _logoProblem = 'That image is ${mb}MB. The limit is 5MB.');
+      return;
+    }
+    setState(() {
+      _logoBusy = true;
+      _logoProblem = null;
+    });
+    try {
+      var url = await _repo.uploadLogo(
+        bytes: picked.bytes,
+        filename: picked.name,
+        contentType: type,
+      );
+      // The server did not say where it put it: ask for the record again.
+      url ??= (await _repo.fetch()).text('profile_image');
+      if (!mounted) return;
+      setState(() {
+        _profile = _profile?.withLogo(url);
+        _logoBusy = false;
+      });
+      AppFeedback.success(context, 'Your logo is updated');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _logoBusy = false;
+        _logoProblem = _messageFor(error, 'Your logo was not uploaded.');
+      });
+    }
+  }
+
+  Future<void> _removeLogo() async {
+    setState(() {
+      _logoBusy = true;
+      _logoProblem = null;
+    });
+    try {
+      await _repo.removeLogo();
+      if (!mounted) return;
+      setState(() {
+        _profile = _profile?.withLogo(null);
+        _logoBusy = false;
+      });
+      AppFeedback.success(context, 'Your logo is removed');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _logoBusy = false;
+        _logoProblem = _messageFor(error, 'Your logo was not removed.');
+      });
+    }
+  }
+
+  Widget _logo() {
+    final url = _profile?.logoUrl;
+    const placeholder = Center(
+      child: Icon(Icons.storefront_outlined, size: 36, color: _teal),
+    );
+    final preview = Container(
+      key: const ValueKey('pharmacy-logo'),
+      width: 88,
+      height: 88,
+      decoration: BoxDecoration(
+        color: _fieldBg,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _tealBorder),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: url == null
+          ? placeholder
+          : Image.network(
+              url,
+              key: ValueKey(url),
+              fit: BoxFit.cover,
+              errorBuilder: (context, _, __) => placeholder,
+            ),
+    );
+    final buttons = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        _smallButton(
+          key: 'pharmacy-logo-upload',
+          label: _logoBusy
+              ? 'Working…'
+              : (url == null ? 'Upload logo' : 'Change logo'),
+          filled: true,
+          onTap: _logoBusy ? null : _chooseLogo,
+        ),
+        if (url != null)
+          _smallButton(
+            key: 'pharmacy-logo-remove',
+            label: 'Remove',
+            filled: false,
+            onTap: _logoBusy ? null : _removeLogo,
+          ),
+      ],
+    );
+    final problem = _logoProblem;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          preview,
+          const SizedBox(width: 18),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SettingsSectionTitle('Logo'),
+                const SizedBox(height: 4),
+                const Text(
+                  'Patients see it beside your name. JPEG, PNG or WEBP, up '
+                  'to 5MB. It is saved as soon as you choose it.',
+                  style: TextStyle(fontSize: 12, color: _textMuted),
+                ),
+                const SizedBox(height: 10),
+                buttons,
+                if (problem != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    problem,
+                    key: const ValueKey('pharmacy-logo-problem'),
+                    style:
+                        const TextStyle(fontSize: 12, color: Color(0xFFCC1111)),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _smallButton({
+    required String key,
+    required String label,
+    required bool filled,
+    required VoidCallback? onTap,
+  }) {
+    return Material(
+      color: filled ? _teal : Colors.white,
+      shape: StadiumBorder(
+        side: filled ? BorderSide.none : const BorderSide(color: _tealBorder),
+      ),
+      child: InkWell(
+        key: ValueKey(key),
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: filled ? Colors.white : _teal,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   List<Widget> _hours() {

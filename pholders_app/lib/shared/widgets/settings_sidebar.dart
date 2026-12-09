@@ -94,6 +94,9 @@ class _SettingsSidebarState extends State<SettingsSidebar> {
 
   late List<SettingsMenuItem> menuItems;
   String? expandedMenuId;
+
+  /// Sections open on their own, apart from the one-at-a-time accordion.
+  final openSections = <String>{};
   String? selectedItemId;
 
   @override
@@ -101,8 +104,13 @@ class _SettingsSidebarState extends State<SettingsSidebar> {
     super.initState();
     selectedItemId = widget.selectedItemId;
     _initializeMenuItems();
+    // A short menu of its own (the pharmacy's) starts with every section
+    // open, and each opens and closes by itself, so no page is hidden.
+    if (widget.items != null) {
+      openSections.addAll(menuItems.map((item) => item.id));
+    }
     // Auto-expand the section that contains the selected item
-    if (selectedItemId != null) {
+    if (selectedItemId != null && widget.items == null) {
       for (final item in menuItems) {
         if (item.subItems?.any((s) => s.id == selectedItemId) ?? false) {
           expandedMenuId = item.id;
@@ -311,7 +319,8 @@ class _SettingsSidebarState extends State<SettingsSidebar> {
   }
 
   Widget _buildMenuItem(SettingsMenuItem item) {
-    final isExpanded = expandedMenuId == item.id;
+    final isExpanded =
+        expandedMenuId == item.id || openSections.contains(item.id);
     final hasSubItems = item.subItems != null && item.subItems!.isNotEmpty;
     // Section header is "active" if any of its sub-items is selected
     final isSectionActive =
@@ -325,7 +334,11 @@ class _SettingsSidebarState extends State<SettingsSidebar> {
           onTap: () {
             if (hasSubItems) {
               setState(() {
-                expandedMenuId = isExpanded ? null : item.id;
+                if (widget.items != null) {
+                  if (!openSections.remove(item.id)) openSections.add(item.id);
+                } else {
+                  expandedMenuId = isExpanded ? null : item.id;
+                }
               });
             } else {
               widget.onMenuItemSelected(item.id);
