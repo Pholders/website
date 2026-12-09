@@ -87,9 +87,26 @@ class _ShellLayoutState extends State<ShellLayout> {
     return location.contains('/settings');
   }
 
-  Widget _buildSidebar({required bool collapsed, required bool settingsMode}) {
+  /// The pharmacy's choice from the sidebar's collapse button, kept while
+  /// moving between pages. Null until they press it: then the sidebar is
+  /// expanded on a desktop and collapsed on a tablet.
+  bool? _pharmacyCollapsed;
+
+  Widget _buildSidebar({
+    required bool collapsed,
+    required bool settingsMode,
+    bool canCollapse = true,
+  }) {
     if (widget.role == AppConstants.rolePharmacy) {
-      return PharmacySidebar(collapsed: collapsed || settingsMode);
+      // Settings no longer folds it away: the pharmacy chooses.
+      // The phone's drawer is always open in full.
+      final folded = canCollapse ? _pharmacyCollapsed ?? collapsed : false;
+      return PharmacySidebar(
+        collapsed: folded,
+        onToggleCollapsed: canCollapse
+            ? () => setState(() => _pharmacyCollapsed = !folded)
+            : null,
+      );
     }
     return AppSidebar(
       role: widget.role,
@@ -137,7 +154,8 @@ class _ShellLayoutState extends State<ShellLayout> {
       backgroundColor: AppTheme.background,
       drawer: isMobile
           ? Drawer(
-              child: _buildSidebar(collapsed: false, settingsMode: false),
+              child: _buildSidebar(
+                  collapsed: false, settingsMode: false, canCollapse: false),
             )
           : null,
       body: Row(

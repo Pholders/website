@@ -36,8 +36,13 @@ class PharmacySidebar extends StatelessWidget {
   const PharmacySidebar({
     super.key,
     required this.collapsed,
+    this.onToggleCollapsed,
   });
   final bool collapsed;
+
+  /// Collapses the sidebar to icons, or expands it again. Without it (as in
+  /// the phone's drawer) there is no button.
+  final VoidCallback? onToggleCollapsed;
 
   // ─── Colors ──────────────────────────────────────────────────────────────
   static const Color _bgColor = Color(0xFFFFFFFF);
@@ -102,6 +107,37 @@ class PharmacySidebar extends StatelessWidget {
     ),
   ];
 
+  Widget _collapseButton() {
+    final label = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        label: label,
+        child: InkWell(
+          key: const ValueKey('sidebar-collapse'),
+          onTap: onToggleCollapsed,
+          customBorder: const CircleBorder(),
+          child: Container(
+            width: 32,
+            height: 32,
+            decoration: const BoxDecoration(
+              color: _activeBg,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              collapsed
+                  ? Icons.keyboard_double_arrow_right
+                  : Icons.keyboard_double_arrow_left,
+              size: 18,
+              color: _activeColor,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final currentLocation = GoRouterState.of(context).matchedLocation;
@@ -115,21 +151,41 @@ class PharmacySidebar extends StatelessWidget {
       ),
       child: Column(
         children: [
-          // ── Logo ─────────────────────────────────────────────────────────
+          // ── Logo, and the collapse button ────────────────────────────────
           Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: collapsed ? 12 : 20,
-              vertical: 20,
+            padding: EdgeInsets.fromLTRB(
+              collapsed ? 12 : 20,
+              20,
+              collapsed ? 12 : 12,
+              collapsed ? 8 : 20,
             ),
-            child: Align(
-              alignment: collapsed ? Alignment.center : Alignment.centerLeft,
-              child: Image.asset(
-                'assets/PHolders-icon.png',
-                width: collapsed ? 36 : 56,
-                height: collapsed ? 36 : 56,
-                fit: BoxFit.contain,
-              ),
-            ),
+            child: collapsed
+                ? Column(
+                    children: [
+                      Image.asset(
+                        'assets/PHolders-icon.png',
+                        width: 36,
+                        height: 36,
+                        fit: BoxFit.contain,
+                      ),
+                      if (onToggleCollapsed != null) ...[
+                        const SizedBox(height: 10),
+                        _collapseButton(),
+                      ],
+                    ],
+                  )
+                : Row(
+                    children: [
+                      Image.asset(
+                        'assets/PHolders-icon.png',
+                        width: 56,
+                        height: 56,
+                        fit: BoxFit.contain,
+                      ),
+                      const Spacer(),
+                      if (onToggleCollapsed != null) _collapseButton(),
+                    ],
+                  ),
           ),
 
           // ── Sections (light grey rounded container) ──────────────────────
