@@ -7,15 +7,20 @@ import 'package:pholders_app/app/app_state.dart';
 import 'package:pholders_app/core/routing/app_routes.dart';
 import 'package:pholders_app/shared/theme/app_theme.dart';
 import 'package:pholders_app/shared/utils/local_prefs.dart';
+import 'package:pholders_app/shared/widgets/app_sidebar.dart';
 import 'package:pholders_app/shared/widgets/pharmacy_sidebar.dart';
 import 'package:pholders_app/shared/widgets/shell_layout.dart';
 import 'package:redux/redux.dart';
 
-/// The pharmacy's sidebar folded to icons on every settings page, and had no
-/// way to fold or unfold it by hand.
+/// Both sidebars folded to icons on every settings page, and had no way to
+/// fold or unfold them by hand.
 void main() {
   // The choice is kept between visits: start each test without one.
-  setUp(() => writeLocalPref(ShellLayout.sidebarCollapsedKey, null));
+  setUp(() {
+    for (final role in ['pharmacy', 'doctor']) {
+      writeLocalPref(ShellLayout.sidebarCollapsedKeyFor(role), null);
+    }
+  });
 
   Future<GoRouter> show(WidgetTester tester, String start,
       {double width = 1440}) async {
@@ -37,6 +42,16 @@ void main() {
             AppRoutes.pharmacyDashboard,
             AppRoutes.pharmacySettings,
             AppRoutes.pharmacySettingsPharmacyDetails,
+          ])
+            GoRoute(path: path, builder: (_, __) => Text('page $path')),
+        ],
+      ),
+      ShellRoute(
+        builder: (_, __, child) => ShellLayout(role: 'doctor', child: child),
+        routes: [
+          for (final path in [
+            AppRoutes.doctorDashboard,
+            AppRoutes.doctorSettings,
           ])
             GoRoute(path: path, builder: (_, __) => Text('page $path')),
         ],
@@ -122,5 +137,48 @@ void main() {
     await show(tester, AppRoutes.pharmacyDashboard, width: 380);
     expect(find.byType(PharmacySidebar), findsNothing);
     expect(toggle, findsNothing);
+  });
+
+  group("the doctor's sidebar", () {
+    double doctorWidth(WidgetTester tester) =>
+        tester.getSize(find.byType(AppSidebar)).width;
+
+    testWidgets('settings keep it expanded', (tester) async {
+      await show(tester, AppRoutes.doctorSettings);
+      expect(doctorWidth(tester), AppSidebar.expandedWidth);
+    });
+
+    testWidgets('the button collapses it, and expands it again',
+        (tester) async {
+      await show(tester, AppRoutes.doctorDashboard);
+      expect(find.byTooltip('Collapse sidebar'), findsOneWidget);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(doctorWidth(tester), AppTheme.sidebarRailWidth);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(doctorWidth(tester), AppSidebar.expandedWidth);
+    });
+
+    testWidgets("the choice holds after a reload, apart from the pharmacy's",
+        (tester) async {
+      await show(tester, AppRoutes.doctorDashboard);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox());
+      await show(tester, AppRoutes.doctorSettings);
+      expect(doctorWidth(tester), AppTheme.sidebarRailWidth);
+
+      // A pharmacy signing in on the same browser has its own choice.
+      await tester.pumpWidget(const SizedBox());
+      await show(tester, AppRoutes.pharmacyDashboard);
+      expect(sidebarWidth(tester), AppTheme.sidebarWidth);
+    });
+
+    testWidgets("the phone's drawer has no collapse button", (tester) async {
+      await show(tester, AppRoutes.doctorDashboard, width: 380);
+      expect(find.byType(AppSidebar), findsNothing);
+      expect(toggle, findsNothing);
+    });
   });
 }

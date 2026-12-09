@@ -31,13 +31,16 @@ class AppSidebar extends StatelessWidget {
     super.key,
     required this.role,
     required this.collapsed,
-    this.settingsMode = false,
+    this.onToggleCollapsed,
   });
   final String role;
+
+  /// Icons only, in a narrow rail.
   final bool collapsed;
 
-  /// When true the sidebar shows icons only (used on settings pages to save space).
-  final bool settingsMode;
+  /// Collapses the sidebar to icons, or expands it again. Without it (as in
+  /// the phone's drawer) there is no button.
+  final VoidCallback? onToggleCollapsed;
 
   /// Width when expanded, from the Figma frame: the menu card, membership
   /// card and profile sit 40–300px in from the left.
@@ -152,8 +155,7 @@ class AppSidebar extends StatelessWidget {
     // The item whose route is the longest match for where we are, so that
     // Help & Support (under /settings) is not also shown as Settings.
     final active = _activeRoute(items, currentLocation);
-    // In settings mode, always show icons only regardless of responsive state
-    final isIconOnly = settingsMode || collapsed;
+    final isIconOnly = collapsed;
     final width = isIconOnly ? AppTheme.sidebarRailWidth : expandedWidth;
 
     // The sidebar never scrolls. It fills the window's height, the gap above
@@ -178,16 +180,25 @@ class AppSidebar extends StatelessWidget {
                     if (!isIconOnly) ...[
                       const SizedBox(height: 24),
                       // Centred over the menu card below it, which runs from
-                      // 42 on the left to 20 from the right.
+                      // 42 on the left to 20 from the right; the collapse
+                      // button sits at the right, level with it.
                       Padding(
                         padding: const EdgeInsets.only(left: 42, right: 20),
-                        child: Center(
-                          child: Image.asset(
-                            'assets/PHolders-icon.png',
-                            width: 76,
-                            height: 76,
-                            fit: BoxFit.contain,
-                          ),
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Image.asset(
+                              'assets/PHolders-icon.png',
+                              width: 76,
+                              height: 76,
+                              fit: BoxFit.contain,
+                            ),
+                            if (onToggleCollapsed != null)
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: _collapseButton(),
+                              ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 20),
@@ -201,6 +212,10 @@ class AppSidebar extends StatelessWidget {
                           fit: BoxFit.contain,
                         ),
                       ),
+                      if (onToggleCollapsed != null) ...[
+                        const SizedBox(height: 10),
+                        Center(child: _collapseButton()),
+                      ],
                       const SizedBox(height: 16),
                     ],
 
@@ -291,6 +306,37 @@ class AppSidebar extends StatelessWidget {
                   ],
                 ),
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _collapseButton() {
+    final label = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        label: label,
+        child: InkWell(
+          key: const ValueKey('sidebar-collapse'),
+          onTap: onToggleCollapsed,
+          customBorder: const CircleBorder(),
+          child: Container(
+            width: 32,
+            height: 32,
+            decoration: const BoxDecoration(
+              color: Color(0xFFD9F5F5),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              collapsed
+                  ? Icons.keyboard_double_arrow_right
+                  : Icons.keyboard_double_arrow_left,
+              size: 18,
+              color: const Color(0xFF309CA3),
             ),
           ),
         ),
