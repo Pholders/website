@@ -27,6 +27,32 @@ void showSystemNotification(
 }
 
 const _optedOutKey = 'pholders.push.optedOut';
+const _promptDismissedKey = 'pholders.push.promptDismissedAt';
+
+/// When the user last answered "Not now" to the sign-in prompt, kept so it
+/// is not asked again at every sign-in.
+DateTime? get pushPromptDismissedAt {
+  try {
+    final ms = int.tryParse(
+        web.window.localStorage.getItem(_promptDismissedKey) ?? '');
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+  } catch (_) {
+    return null;
+  }
+}
+
+set pushPromptDismissedAt(DateTime? value) {
+  try {
+    if (value == null) {
+      web.window.localStorage.removeItem(_promptDismissedKey);
+    } else {
+      web.window.localStorage
+          .setItem(_promptDismissedKey, '${value.millisecondsSinceEpoch}');
+    }
+  } catch (_) {
+    // Storage blocked: asked again next time.
+  }
+}
 
 /// Whether the user switched browser notifications off on this device. Kept
 /// so signing in again does not quietly switch them back on.

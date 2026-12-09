@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../firebase_options.dart';
 import '../network/api_client.dart';
+import '../network/api_exception.dart';
 import 'browser_page.dart';
 
 /// Where browser notifications stand for this user in this browser.
@@ -51,6 +52,12 @@ class WebPushService {
   /// This browser's token, as last sent to the backend.
   String? _token;
 
+  /// Why this browser last failed to register, or null when it did not.
+  /// Shown on the settings page, so a refusal from the server is not
+  /// mistaken for notifications simply being off.
+  String? get registrationError => _registrationError;
+  String? _registrationError;
+
   /// Whose notifications: 'doctor' or 'pharmacy'. Each has its own
   /// /users/<role>/push-token and its own Notifications page.
   String _role = 'doctor';
@@ -63,6 +70,48 @@ class WebPushService {
   void useRole(String role) {
     if (role == 'doctor' || role == 'pharmacy') _role = role;
   }
+
+  /// Whose notifications this browser is set up for: 'doctor' or 'pharmacy'.
+  String get role => _role;
+
+  /// Set when someone has just signed in (not when a session is restored on
+  /// reload), so the app can offer to switch notifications on once.
+  bool _justSignedIn = false;
+
+  void markSignedIn() => _justSignedIn = true;
+
+  /// Whether someone has just signed in, cleared as it is read so the offer
+  /// is made once per sign-in.
+  bool takeSignedIn() {
+    final value = _justSignedIn;
+    _justSignedIn = false;
+    return value;
+  }
+
+  /// After "Not now", the offer waits this long before it is made again.
+  static const promptSnooze = Duration(days: 7);
+
+  /// Whether to offer browser notifications: they can work here, the
+  /// browser has not been asked yet (an answer either way is final, short of
+  /// its site settings), the user has not switched them off, and has not
+  /// said "Not now" lately.
+  Future<bool> shouldAsk({DateTime? now}) async {
+    if (DefaultFirebaseOptions.webPushVapidKey.isEmpty || pushOptedOut) {
+      return false;
+    }
+    final dismissed = pushPromptDismissedAt;
+    if (dismissed != null &&
+        (now ?? DateTime.now()).difference(dismissed) < promptSnooze) {
+      return false;
+    }
+    if (!await _supported()) return false;
+    final settings = await FirebaseMessaging.instance.getNotificationSettings();
+    return settings.authorizationStatus == AuthorizationStatus.notDetermined;
+  }
+
+  /// The user said "Not now" to the offer.
+  void snoozePrompt({DateTime? now}) =>
+      pushPromptDismissedAt = now ?? DateTime.now();
 
   StreamSubscription<RemoteMessage>? _foreground;
 
@@ -106,6 +155,14 @@ class WebPushService {
     }
     if (!await _supported()) return WebPushStatus.unsupported;
     final settings = await FirebaseMessaging.instance.getNotificationSettings();
+    // After a reload the token is gone from memory until this browser has
+    // registered again, which the session restore starts. Wait for it (or
+    // start it, if nothing has), rather than calling it off in the meantime.
+    if (settings.authorizationStatus == AuthorizationStatus.authorized &&
+        !pushOptedOut &&
+        _token == null) {
+      await syncIfAllowed();
+    }
     return switch (settings.authorizationStatus) {
       AuthorizationStatus.denied => WebPushStatus.blocked,
       AuthorizationStatus.authorized when !pushOptedOut && _token != null =>
@@ -144,7 +201,16 @@ class WebPushService {
   /// permission and the user had not switched notifications off. Tokens
   /// change now and then, so this keeps the backend's copy current. Never
   /// asks for permission.
-  Future<void> syncIfAllowed() async {
+  ///
+  /// Calls made while one is under way share it, so a page asking for the
+  /// [status] during a reload waits for the same registration.
+  Future<void> syncIfAllowed() => _syncing ??= _sync().whenComplete(() {
+        _syncing = null;
+      });
+
+  Future<void>? _syncing;
+
+  Future<void> _sync() async {
     if (DefaultFirebaseOptions.webPushVapidKey.isEmpty || pushOptedOut) return;
     if (!await _supported()) return;
     final settings = await FirebaseMessaging.instance.getNotificationSettings();
@@ -201,8 +267,12 @@ class WebPushService {
       await _api.post('/users/$role/push-token', body: {'token': token});
       _token = token;
       _tokenRole = role;
+      _registrationError = null;
     } catch (e) {
       debugPrint('Could not register browser notifications: $e');
+      _registrationError = e is ApiException && e.message.trim().isNotEmpty
+          ? e.message
+          : 'The browser did not give a notification token.';
     }
   }
 }

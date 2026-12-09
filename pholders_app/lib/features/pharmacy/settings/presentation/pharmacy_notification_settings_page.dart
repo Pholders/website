@@ -135,8 +135,10 @@ class _PharmacyNotificationSettingsPageState
     if (on && status == WebPushStatus.off) {
       AppFeedback.error(
           context,
-          'Browser notifications could not be switched on. Check that this '
-          'browser allows notifications for Pholders, then try again.',
+          _push?.registrationError ??
+              'Browser notifications could not be switched on. Check that '
+                  'this browser allows notifications for Pholders, then try '
+                  'again.',
           title: 'Notifications not switched on');
     }
   }
@@ -204,6 +206,7 @@ class _PharmacyNotificationSettingsPageState
 
   Widget _buildPush() {
     final status = _pushStatus;
+    final push = _push;
     final detail = switch (status) {
       null => 'Checking this browser…',
       WebPushStatus.notConfigured =>
@@ -215,6 +218,9 @@ class _PharmacyNotificationSettingsPageState
         'Notifications are blocked for this site. Allow them in the '
             "browser's site settings (the icon left of the address), then "
             'come back to this page.',
+      WebPushStatus.off when push?.registrationError != null =>
+        'This browser could not be registered for notifications: '
+            '${push!.registrationError}',
       WebPushStatus.off || WebPushStatus.on =>
         'Get each notification on this computer as it happens, even with '
             'PHolders closed, while the browser is open and online.',

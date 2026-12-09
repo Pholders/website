@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../shared/constants/app_constants.dart';
 import '../theme/app_theme.dart';
+import '../utils/local_prefs.dart';
 import '../utils/responsive_helper.dart';
 import 'app_sidebar.dart';
 import 'app_top_navbar.dart';
 import 'doctor_search_scope.dart';
 import 'pharmacy_sidebar.dart';
+import 'push_permission_prompt.dart';
 
 /// The shared authenticated shell that wraps every protected page.
 ///
@@ -26,6 +28,16 @@ class ShellLayout extends StatefulWidget {
   });
   final String role;
   final Widget child;
+
+  /// Where this browser keeps whether the pharmacy's sidebar is collapsed.
+  static const sidebarCollapsedKey = 'pholders.sidebar.collapsed';
+
+  /// Where it keeps each role's choice: the pharmacy's as before, the
+  /// doctor's apart, so one does not decide for the other.
+  static String sidebarCollapsedKeyFor(String role) =>
+      role == AppConstants.rolePharmacy
+          ? sidebarCollapsedKey
+          : '$sidebarCollapsedKey.$role';
 
   /// The Figma frame the doctor pages are drawn on.
   static const Size designFrame = Size(1440, 1024);
@@ -80,20 +92,35 @@ class _ShellLayoutState extends State<ShellLayout> {
     super.dispose();
   }
 
-  /// Returns true when the current route is under a settings path.
-  bool _isSettingsRoute(BuildContext context) {
-    final location = GoRouterState.of(context).matchedLocation;
-    return location.contains('/settings');
+  /// This user's choice from the sidebar's collapse button, kept in this
+  /// browser so it holds after a reload. Null until they press it: then the
+  /// sidebar is expanded on a desktop and collapsed on a tablet. Settings
+  /// pages no longer fold it away by themselves.
+  late bool? _collapsedChoice =
+      switch (readLocalPref(ShellLayout.sidebarCollapsedKeyFor(widget.role))) {
+    '1' => true,
+    '0' => false,
+    _ => null,
+  };
+
+  void _setCollapsed(bool value) {
+    setState(() => _collapsedChoice = value);
+    writeLocalPref(
+        ShellLayout.sidebarCollapsedKeyFor(widget.role), value ? '1' : '0');
   }
 
-  Widget _buildSidebar({required bool collapsed, required bool settingsMode}) {
+  /// [canCollapse] is false in the phone's drawer, which is always open in
+  /// full and has no button.
+  Widget _buildSidebar({required bool collapsed, bool canCollapse = true}) {
+    final folded = canCollapse ? _collapsedChoice ?? collapsed : false;
+    final toggle = canCollapse ? () => _setCollapsed(!folded) : null;
     if (widget.role == AppConstants.rolePharmacy) {
-      return PharmacySidebar(collapsed: collapsed || settingsMode);
+      return PharmacySidebar(collapsed: folded, onToggleCollapsed: toggle);
     }
     return AppSidebar(
       role: widget.role,
-      collapsed: collapsed,
-      settingsMode: settingsMode,
+      collapsed: folded,
+      onToggleCollapsed: toggle,
     );
   }
 
@@ -118,7 +145,9 @@ class _ShellLayoutState extends State<ShellLayout> {
         scale < 1;
 
     final shell = Builder(builder: _buildShell);
-    final scoped = DoctorSearchScope(query: _query, child: shell);
+    final scoped = PushPermissionPrompt(
+      child: DoctorSearchScope(query: _query, child: shell),
+    );
     return fit
         ? ShellLayout.fitToWindow(context: context, scale: scale, child: scoped)
         : scoped;
@@ -128,22 +157,21 @@ class _ShellLayoutState extends State<ShellLayout> {
     final isDesktop = ResponsiveHelper.isDesktop(context);
     final isTablet = ResponsiveHelper.isTablet(context);
     final isMobile = ResponsiveHelper.isMobile(context);
-    final settingsMode = _isSettingsRoute(context);
 
     return Scaffold(
       backgroundColor: AppTheme.background,
       drawer: isMobile
           ? Drawer(
-              child: _buildSidebar(collapsed: false, settingsMode: false),
+              child: _buildSidebar(collapsed: false, canCollapse: false),
             )
           : null,
       body: Row(
         children: [
           // Sidebar spans full height
           if (isDesktop)
-            _buildSidebar(collapsed: false, settingsMode: settingsMode),
+            _buildSidebar(collapsed: false),
           if (isTablet)
-            _buildSidebar(collapsed: true, settingsMode: settingsMode),
+            _buildSidebar(collapsed: true),
 
           // Right side: top navbar + page content
           Expanded(

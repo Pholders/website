@@ -388,8 +388,10 @@ class _BrowserNotificationsState extends State<_BrowserNotifications> {
     if (on && status == WebPushStatus.off) {
       AppFeedback.error(
           context,
-          'Browser notifications could not be switched on. Check that this '
-          'browser allows notifications for Pholders, then try again.',
+          widget.push.registrationError ??
+              'Browser notifications could not be switched on. Check that '
+                  'this browser allows notifications for Pholders, then try '
+                  'again.',
           title: 'Notifications not switched on');
     }
   }
@@ -408,6 +410,9 @@ class _BrowserNotificationsState extends State<_BrowserNotifications> {
         'Notifications are blocked for this site. Allow them in the '
             "browser's site settings (the icon left of the address), then "
             'come back to this page.',
+      WebPushStatus.off when widget.push.registrationError != null =>
+        'This browser could not be registered for notifications: '
+            '${widget.push.registrationError}',
       WebPushStatus.off ||
       WebPushStatus.on =>
         'Get each notification on this computer as it happens, even with '
