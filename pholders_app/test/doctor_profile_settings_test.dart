@@ -6,6 +6,7 @@ import 'package:pholders_app/app/app_state.dart';
 import 'package:pholders_app/core/auth/auth_actions.dart';
 import 'package:pholders_app/features/auth/data/models/doctor.dart';
 import 'package:pholders_app/features/doctor/settings/presentation/account_settings.dart';
+import 'package:pholders_app/shared/models/location_outcome.dart';
 import 'package:redux/redux.dart';
 
 /// The Profile page was mostly placeholders: an About box that could not be
@@ -152,10 +153,49 @@ void main() {
       await tester.tap(find.text('Save Changes'));
       await tester.pump();
       expect(lastSave().qualification, 'MBChB, FCFP (SA)');
+      // Unchanged, so not sent: any of these makes the backend place the
+      // practice on the map again.
+      expect(lastSave().clinicAddress, isNull);
+      expect(lastSave().city, isNull);
+      expect(lastSave().province, isNull);
 
-      store.dispatch(const DoctorProfileLoadedAction(doctor: doctor));
+      lastSave().result!.complete(const LocationOutcome());
       await tester.pumpAndSettle();
       expect(find.text('Your professional details are saved'), findsOneWidget);
+    });
+
+    testWidgets('a new address is sent, and a rough map place is mentioned', (tester) async {
+      await show(tester, tab: 1);
+      final address = find.descendant(
+        of: find.ancestor(of: find.text('Practice Address'), matching: find.byType(Column)).first,
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(address, '61 Jan Smuts Avenue, Rosebank');
+      await tester.ensureVisible(find.text('Save Changes'));
+      await tester.tap(find.text('Save Changes'));
+      await tester.pump();
+      expect(lastSave().clinicAddress, '61 Jan Smuts Avenue, Rosebank');
+      expect(lastSave().city, isNull);
+
+      lastSave().result!.complete(const LocationOutcome(
+          updated: true, precision: 'approximate', warning: 'Drop a pin'));
+      await tester.pumpAndSettle();
+      expect(
+          find.text('Your professional details are saved. The map shows your '
+              'practice at its suburb or town, not its exact street.'),
+          findsOneWidget);
+    });
+
+    testWidgets('a refused save shows why', (tester) async {
+      await show(tester, tab: 1);
+      await tester.ensureVisible(find.text('Save Changes'));
+      await tester.tap(find.text('Save Changes'));
+      await tester.pump();
+      store.dispatch(const UpdateDoctorProfileFailedAction(errorMessage: 'Server said no'));
+      lastSave().result!.completeError(Exception('Server said no'));
+      await tester.pumpAndSettle();
+      expect(find.text('Server said no'), findsOneWidget);
+      expect(find.text('Your professional details are saved'), findsNothing);
     });
   });
 }

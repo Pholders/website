@@ -8,6 +8,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import '../../features/auth/data/models/doctor.dart';
+import '../../shared/models/location_outcome.dart';
 
 /// Dispatched once at startup so the middleware can restore a stored session.
 class AppStartedAction {
@@ -188,6 +189,7 @@ class PharmacySignupRequestAction {
     required this.licenseNumber,
     required this.city,
     required this.province,
+    required this.address,
   });
 
   final String pharmacyName;
@@ -199,6 +201,9 @@ class PharmacySignupRequestAction {
   final String licenseNumber;
   final String city;
   final String province;
+
+  /// The pharmacy's street address, saved as typed.
+  final String address;
 }
 
 /// Dispatched when a pharmacy's registration succeeds. The account waits on
@@ -290,6 +295,7 @@ class UpdateDoctorProfileAction {
     this.medicalAidIds,
     this.availability,
     this.notificationPreferences,
+    this.result,
   });
 
   final String? firstName;
@@ -323,6 +329,10 @@ class UpdateDoctorProfileAction {
 
   /// Which notification kinds the doctor wants, sent whole.
   final Map<String, bool>? notificationPreferences;
+
+  /// Completes once the profile is saved, with what became of its place on
+  /// the map, or with the error if it was not saved.
+  final Completer<LocationOutcome>? result;
 }
 
 /// Dispatched when a profile save fails.

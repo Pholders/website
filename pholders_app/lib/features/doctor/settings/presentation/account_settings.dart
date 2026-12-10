@@ -7,6 +7,7 @@ import 'package:redux/redux.dart';
 import '../../../../app/app_state.dart';
 import '../../../../core/auth/auth_actions.dart';
 import '../../../../core/network/secure_url.dart';
+import '../../../../shared/models/location_outcome.dart';
 import '../../../../shared/widgets/app_feedback.dart';
 import '../../../auth/data/models/doctor.dart';
 import 'package:flutter/services.dart';
@@ -681,42 +682,61 @@ class _ProfessionalDetailsState extends State<_ProfessionalDetails> {
     setState(() => _problem = null);
     _awaitingSave = true;
 
-    StoreProvider.of<AppState>(context).dispatch(
+    // Any of these, even unchanged, makes the backend place the practice on
+    // the map again, and warn that it is only roughly placed. So only the
+    // ones that changed go.
+    final store = StoreProvider.of<AppState>(context);
+    final stored = store.state.authState.doctor;
+    String? ifChanged(String? value, String? before) =>
+        value == (before ?? '') && stored != null ? null : value;
+    final address = _clinicAddress.text.trim();
+    final city = _city.text.trim();
+    final provinceChanged = stored == null || _province != stored.province;
+
+    final result = Completer<LocationOutcome>();
+    store.dispatch(
       UpdateDoctorProfileAction(
         specialization: _specialization,
         qualification: _qualification.text.trim(),
         experience: experience,
         clinicName: _clinicName.text.trim(),
-        clinicAddress: _clinicAddress.text.trim(),
-        city: _city.text.trim(),
-        province: _province,
+        clinicAddress: ifChanged(address, stored?.clinicAddress?.trim()),
+        city: ifChanged(city, stored?.city?.trim()),
+        province: provinceChanged ? _province : null,
         zipCode: _zipCode.text.trim(),
         medicalAidIds: _medicalAidIds.toList(),
         availability: _availabilityPayload(),
+        result: result,
       ),
     );
+    result.future.then(_saved, onError: (Object _) {
+      // The problem is shown on the form, from the store.
+      if (mounted) setState(() => _awaitingSave = false);
+    });
+  }
+
+  /// Confirms the save, and says so if the practice is not exactly on the
+  /// map, which decides whether nearby patients find it.
+  void _saved(LocationOutcome location) {
+    if (!mounted) return;
+    setState(() => _awaitingSave = false);
+    final notice = location.notice('practice');
+    if (notice == null) {
+      AppFeedback.success(context, 'Your professional details are saved');
+    } else {
+      AppFeedback.info(context, 'Your professional details are saved. $notice');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return StoreConnector<AppState, _ProfileViewModel>(
       converter: _ProfileViewModel.fromStore,
-      onWillChange: _onChange,
       builder: (context, vm) {
         _prefill(vm.doctor);
         return _buildScreen(context, vm);
       },
     );
-  }
-
-  /// Reports how a save this screen sent turned out, once it has. Saving
-  /// used to give no sign either way.
-  void _onChange(_ProfileViewModel? previous, _ProfileViewModel vm) {
-    if (!_awaitingSave || vm.isSaving) return;
-    _awaitingSave = false;
-    if (vm.errorMessage == null) {
-      AppFeedback.success(context, 'Your professional details are saved');
-    }
   }
 
   Widget _buildScreen(BuildContext context, _ProfileViewModel vm) {

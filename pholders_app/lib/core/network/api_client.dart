@@ -98,6 +98,16 @@ class ApiClient {
     return _send(() => _dio.put<dynamic>(path, data: body));
   }
 
+  /// Sends a PUT and returns the whole envelope as well as its `data`, for
+  /// the few calls whose answer says more beside `data`: a profile save
+  /// reports what became of the map location there.
+  Future<ApiEnvelope> putEnvelope(
+    String path, {
+    Map<String, dynamic>? body,
+  }) {
+    return _sendEnvelope(() => _dio.put<dynamic>(path, data: body));
+  }
+
   /// Sends a PUT carrying a file, as `multipart/form-data`.
   ///
   /// Separate from [put] because the body is [FormData] rather than a JSON
@@ -159,6 +169,11 @@ class ApiClient {
 
   Future<Map<String, dynamic>> _send(
     Future<Response<dynamic>> Function() request,
+  ) async =>
+      (await _sendEnvelope(request)).data;
+
+  Future<ApiEnvelope> _sendEnvelope(
+    Future<Response<dynamic>> Function() request,
   ) async {
     final Response<dynamic> response;
     try {
@@ -196,11 +211,11 @@ class ApiClient {
 
     // Most endpoints nest the payload under `data`; a few return it flat.
     final data = body['data'];
-    if (data is Map<String, dynamic>) return data;
-    if (data == null) return body;
+    if (data is Map<String, dynamic>) return ApiEnvelope(data, body);
+    if (data == null) return ApiEnvelope(body, body);
 
     // `data` was a list or scalar — hand it back under a predictable key.
-    return <String, dynamic>{'data': data};
+    return ApiEnvelope(<String, dynamic>{'data': data}, body);
   }
 
   ApiException _mapDioException(DioException e) {
@@ -238,4 +253,13 @@ class ApiClient {
         );
     }
   }
+}
+
+/// A successful answer: its payload, unwrapped as [ApiClient.put] returns
+/// it, and the whole `{ success, message, data, ... }` body around it.
+class ApiEnvelope {
+  const ApiEnvelope(this.data, this.body);
+
+  final Map<String, dynamic> data;
+  final Map<String, dynamic> body;
 }

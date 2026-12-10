@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../shared/models/location_outcome.dart';
 import 'models/doctor.dart';
 import 'models/doctor_activity.dart';
 
@@ -49,9 +50,9 @@ class DoctorAuthRepository {
   /// Every parameter is required by the backend — it rejects the request with
   /// a 400 listing all of them if any is missing.
   ///
-  /// [clinicAddress] must be a place name the Open-Meteo geocoder recognises
-  /// (e.g. "Johannesburg"). A full street address fails geocoding and the
-  /// whole signup is rejected with a 400. See [isGeocodingFailure].
+  /// [clinicAddress] is the street address, saved as typed. The backend
+  /// places it roughly on the map, at its suburb or town; an address it
+  /// cannot place never fails the signup.
   Future<Doctor> signup({
     required String firstName,
     required String lastName,
@@ -252,7 +253,11 @@ class DoctorAuthRepository {
     return url;
   }
 
-  Future<Doctor> updateProfile({
+  /// Saves the fields given; null ones are left as they are. Sending any of
+  /// [clinicAddress], [city] or [province] makes the backend place the
+  /// practice on the map again, which the returned [LocationOutcome] reports,
+  /// so send them only when they changed.
+  Future<({Doctor doctor, LocationOutcome location})> updateProfile({
     String? firstName,
     String? lastName,
     String? phone,
@@ -270,7 +275,7 @@ class DoctorAuthRepository {
     Map<String, List<String>>? availability,
     Map<String, bool>? notificationPreferences,
   }) async {
-    final data = await _api.put(
+    final response = await _api.putEnvelope(
       '/users/doctor/profile',
       body: {
         if (firstName != null) 'first_name': firstName,
@@ -297,7 +302,10 @@ class DoctorAuthRepository {
           'notification_preferences': notificationPreferences,
       },
     );
-    return Doctor.fromJson(data);
+    return (
+      doctor: Doctor.fromJson(response.data),
+      location: LocationOutcome.fromResponse(response.body),
+    );
   }
 
   /// Needs the current password. The server signs out every other device
@@ -417,9 +425,4 @@ class DoctorAuthRepository {
   Future<void> logout() async {
     await _api.post('/users/doctor/logout');
   }
-
-  /// True when a signup failed because the address could not be geocoded,
-  /// so the UI can point at the address field specifically.
-  static bool isGeocodingFailure(ApiException e) =>
-      e.statusCode == 400 && e.message.toLowerCase().contains('geocode');
 }

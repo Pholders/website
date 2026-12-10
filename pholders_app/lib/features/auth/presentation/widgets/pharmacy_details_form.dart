@@ -44,6 +44,7 @@ class PharmacyDetailsForm extends StatefulWidget {
 class _PharmacyDetailsFormState extends State<PharmacyDetailsForm> {
   final _nameController = TextEditingController();
   final _licenceController = TextEditingController();
+  final _addressController = TextEditingController();
   String _province = '';
   String _city = '';
 
@@ -55,6 +56,7 @@ class _PharmacyDetailsFormState extends State<PharmacyDetailsForm> {
   void dispose() {
     _nameController.dispose();
     _licenceController.dispose();
+    _addressController.dispose();
     super.dispose();
   }
 
@@ -66,11 +68,19 @@ class _PharmacyDetailsFormState extends State<PharmacyDetailsForm> {
   String? get _provinceProblem =>
       _province.isEmpty ? 'Choose your province' : null;
   String? get _cityProblem => _city.isEmpty ? 'Choose your city' : null;
+  String? get _addressProblem => _addressController.text.trim().isEmpty
+      ? 'Enter the pharmacy\'s street address'
+      : null;
 
   void _register() {
     setState(() => _tried = true);
-    if ([_nameProblem, _licenceProblem, _provinceProblem, _cityProblem]
-        .any((p) => p != null)) {
+    if ([
+      _nameProblem,
+      _licenceProblem,
+      _provinceProblem,
+      _cityProblem,
+      _addressProblem,
+    ].any((p) => p != null)) {
       return;
     }
     final d = widget.draft;
@@ -85,6 +95,7 @@ class _PharmacyDetailsFormState extends State<PharmacyDetailsForm> {
         licenseNumber: _licenceController.text.trim(),
         city: _city,
         province: _province,
+        address: _addressController.text.trim(),
       ),
     );
   }
@@ -181,6 +192,16 @@ class _PharmacyDetailsFormState extends State<PharmacyDetailsForm> {
               error: _province.isEmpty ? null : shown(_cityProblem),
               onChanged: (v) => setState(() => _city = v),
             ),
+          ),
+          const SizedBox(height: 12),
+          SignupField(
+            controller: _addressController,
+            label: 'Street address, with suburb',
+            icon: Icons.place_outlined,
+            keyboardType: TextInputType.streetAddress,
+            autofillHints: const [AutofillHints.fullStreetAddress],
+            error: shown(_addressProblem),
+            onChanged: recheck,
           ),
           if (vm.errorMessage != null) ...[
             const SizedBox(height: 18),

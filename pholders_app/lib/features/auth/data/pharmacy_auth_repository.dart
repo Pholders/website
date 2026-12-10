@@ -71,6 +71,10 @@ class PharmacyAuthRepository {
   /// six-digit code, valid for 10 minutes, which [verifyOtp] takes. Returns
   /// that code when the backend hands it back rather than emailing it, as it
   /// does while running in development mode.
+  ///
+  /// [address] is the street address, saved as typed. The backend places it
+  /// roughly on the map, at its suburb or town, so the pharmacy shows in
+  /// nearby searches; an address it cannot place never fails the signup.
   Future<String?> signup({
     required String pharmacyName,
     required String firstName,
@@ -81,6 +85,7 @@ class PharmacyAuthRepository {
     required String licenseNumber,
     required String city,
     required String province,
+    required String address,
   }) async {
     final data = await _api.post(
       '/users/pharmacy/signup',
@@ -94,6 +99,7 @@ class PharmacyAuthRepository {
         'license_number': licenseNumber,
         'city': city,
         'province': province,
+        'address': address,
       },
     );
     return _devCode(data);
