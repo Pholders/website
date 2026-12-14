@@ -149,7 +149,28 @@ class WebPushService {
         : '/$role/notifications';
   }
 
-  Future<WebPushStatus> status() async {
+  /// The longest a settings page waits to learn this browser's status.
+  /// Past it the page says the browser cannot show notifications, rather
+  /// than "Checking this browser…" for good.
+  static const statusWait = Duration(seconds: 20);
+
+  /// The longest to wait for the browser's notification token. The browser
+  /// gives it only once its service worker is running, which can fail
+  /// without an error, and then the wait never ends.
+  static const tokenWait = Duration(seconds: 15);
+
+  /// Whether this browser shows PHolders notifications. Always answers,
+  /// within [statusWait]: a check that fails or hangs counts as unsupported.
+  Future<WebPushStatus> status() => _status().timeout(statusWait,
+          onTimeout: () {
+        debugPrint('Browser notification status took too long.');
+        return WebPushStatus.unsupported;
+      }).catchError((Object e) {
+        debugPrint('Could not check browser notifications: $e');
+        return WebPushStatus.unsupported;
+      });
+
+  Future<WebPushStatus> _status() async {
     if (DefaultFirebaseOptions.webPushVapidKey.isEmpty) {
       return WebPushStatus.notConfigured;
     }
@@ -179,7 +200,15 @@ class WebPushService {
       return WebPushStatus.notConfigured;
     }
     if (!await _supported()) return WebPushStatus.unsupported;
-    final settings = await FirebaseMessaging.instance.requestPermission();
+    final NotificationSettings settings;
+    try {
+      settings = await FirebaseMessaging.instance.requestPermission();
+    } catch (e) {
+      debugPrint('Could not ask for notification permission: $e');
+      _registrationError = 'The browser did not answer the request to show '
+          'notifications.';
+      return WebPushStatus.off;
+    }
     if (settings.authorizationStatus != AuthorizationStatus.authorized) {
       return settings.authorizationStatus == AuthorizationStatus.denied
           ? WebPushStatus.blocked
@@ -243,7 +272,7 @@ class WebPushService {
     if (!await _supported()) return;
     try {
       // ignore: deprecated_member_use
-      await FirebaseMessaging.instance.deleteToken();
+      await FirebaseMessaging.instance.deleteToken().timeout(tokenWait);
     } catch (e) {
       debugPrint('Could not delete the push token: $e');
     }
@@ -259,9 +288,9 @@ class WebPushService {
     try {
       final messaging = FirebaseMessaging.instance;
       // ignore: deprecated_member_use
-      final token = await messaging.getToken(
-        vapidKey: DefaultFirebaseOptions.webPushVapidKey,
-      );
+      final token = await messaging
+          .getToken(vapidKey: DefaultFirebaseOptions.webPushVapidKey)
+          .timeout(tokenWait);
       if (token == null) return;
       final role = _role;
       await _api.post('/users/$role/push-token', body: {'token': token});
@@ -270,9 +299,13 @@ class WebPushService {
       _registrationError = null;
     } catch (e) {
       debugPrint('Could not register browser notifications: $e');
-      _registrationError = e is ApiException && e.message.trim().isNotEmpty
-          ? e.message
-          : 'The browser did not give a notification token.';
+      _registrationError = switch (e) {
+        ApiException(:final message) when message.trim().isNotEmpty => message,
+        TimeoutException() =>
+          'The browser took too long to set up notifications. Reload the '
+              'page and try again.',
+        _ => 'The browser did not give a notification token.',
+      };
     }
   }
 }

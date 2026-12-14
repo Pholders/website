@@ -90,11 +90,22 @@ class _Server implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+/// A list that fails in a way the server never reports: an answer the app
+/// cannot read.
+class _Unreadable extends PharmacyNotificationsRepository {
+  _Unreadable(ApiClient client) : super(client);
+
+  @override
+  Future<List<DoctorNotification>> fetch({int limit = 100}) async =>
+      throw const FormatException('not a notification');
+}
+
 void main() {
   late _Server server;
   late PharmacyNotificationsRepository repo;
 
-  Future<void> show(WidgetTester tester, {bool failList = false}) async {
+  Future<void> show(WidgetTester tester,
+      {bool failList = false, bool unreadable = false}) async {
     tester.view.physicalSize = const Size(1400, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -106,9 +117,12 @@ void main() {
     addTearDown(() => FlutterError.onError = reportError);
 
     server = _Server(failList: failList);
-    repo = PharmacyNotificationsRepository(ApiClient(
+    final client = ApiClient(
         tokenStorage: const _NoSession(),
-        dio: Dio()..httpClientAdapter = server));
+        dio: Dio()..httpClientAdapter = server);
+    repo = unreadable
+        ? _Unreadable(client)
+        : PharmacyNotificationsRepository(client);
     if (sl.isRegistered<PharmacyNotificationsRepository>()) {
       sl.unregister<PharmacyNotificationsRepository>();
     }
@@ -252,5 +266,13 @@ void main() {
     await show(tester, failList: true);
     expect(find.text('Try again'), findsOneWidget);
     expect(find.text('New order to review'), findsNothing);
+  });
+
+  testWidgets('an answer it cannot read stops loading and says so',
+      (tester) async {
+    await show(tester, unreadable: true);
+    expect(find.text('Your notifications could not be loaded.'),
+        findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
   });
 }

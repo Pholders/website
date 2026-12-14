@@ -70,6 +70,15 @@ class _Server implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+/// Settings that fail in a way the server never reports.
+class _Unreadable extends PharmacyNotificationsRepository {
+  _Unreadable(ApiClient client) : super(client);
+
+  @override
+  Future<Map<String, bool>> fetchSettings() async =>
+      throw const FormatException('not settings');
+}
+
 /// This browser's notifications as the settings page sees them.
 class _Push extends WebPushService {
   _Push(this.answer, {this.error})
@@ -182,6 +191,20 @@ void main() {
       expect(on(tester, 'claimRequests'), isFalse);
       expect(find.text('Could not save that'), findsOneWidget);
       await tester.pump(const Duration(seconds: 16));
+    });
+
+    testWidgets('settings it cannot read stop loading and offer a retry',
+        (tester) async {
+      await tester.pumpWidget(MaterialApp(
+          home: PharmacyNotificationSettingsPage(
+              repository: _Unreadable(ApiClient(
+                  tokenStorage: const _NoSession(),
+                  dio: Dio()..httpClientAdapter = _Server())))));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const ValueKey('notification-settings-error')),
+          findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
     });
 
     testWidgets('a server without the settings says so plainly',

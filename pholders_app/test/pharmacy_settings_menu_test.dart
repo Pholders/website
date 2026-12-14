@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pholders_app/core/routing/app_routes.dart';
 import 'package:pholders_app/features/pharmacy/settings/presentation/pharmacy_settings_page.dart';
-import 'package:pholders_app/shared/pages/linked_services_page.dart';
 import 'package:pholders_app/shared/widgets/settings_panel_layout.dart';
 import 'package:pholders_app/shared/widgets/settings_sidebar.dart';
 
@@ -23,7 +22,6 @@ void main() {
     addTearDown(() => FlutterError.onError = reportError);
     final router = GoRouter(initialLocation: start, routes: [
       GoRoute(path: AppRoutes.pharmacySettings, builder: (_, __) => const PharmacySettingsPage()),
-      GoRoute(path: AppRoutes.pharmacySettingsLinkedServices, builder: (_, __) => const LinkedServicesPage()),
       for (final (path, text) in [
         (AppRoutes.pharmacySettingsPersonalInfo, 'Personal page'),
         (AppRoutes.pharmacySettingsPharmacyDetails, 'Details page'),
@@ -48,12 +46,15 @@ void main() {
       'Pharmacy Details',
       'Hours and Services',
       'Notification Settings',
-      'Notification Centre',
-      'Linked Services',
     ]) {
       expect(find.text(label), findsWidgets, reason: label);
     }
+    // Gone from settings: the inbox is reached from the bell, and Linked
+    // Services had nothing to link.
     for (final label in [
+      'Notification Centre',
+      'Integrations',
+      'Linked Services',
       'Fees Setup',
       'Security',
       'Security Settings',
@@ -66,7 +67,7 @@ void main() {
 
   for (final (label, page) in [
     ('Personal Information', 'Personal page'),
-    ('Notification Centre', 'Inbox page'),
+    ('Notification Settings', 'Notification settings page'),
   ]) {
     testWidgets('$label in the menu opens its page', (tester) async {
       await show(tester, AppRoutes.pharmacySettings);
@@ -91,23 +92,19 @@ void main() {
     expect(find.text('Hours page'), findsOneWidget);
   });
 
-  testWidgets('Linked Services shows the pharmacy menu', (tester) async {
-    await show(tester, AppRoutes.pharmacySettingsLinkedServices);
-    expect(find.byKey(const ValueKey('pharmacy-settings-menu')), findsOneWidget);
-    expect(find.text('Pharmacy Details'), findsOneWidget);
-    expect(find.text('Fees Setup'), findsNothing);
-    expect(find.text('Manage Integrations'), findsNothing);
-  });
-
   testWidgets('a section closes and opens again', (tester) async {
     await show(tester, AppRoutes.pharmacySettings);
+    // The shortcut card has the same words, so look in the menu only.
+    Finder inMenu(String text) => find.descendant(
+        of: find.byKey(const ValueKey('pharmacy-settings-menu')),
+        matching: find.text(text));
     await tester.tap(find.text('Notifications'));
     await tester.pumpAndSettle();
-    expect(find.text('Notification Centre'), findsNothing);
-    expect(find.text('Personal Information'), findsOneWidget);
+    expect(inMenu('Notification Settings'), findsNothing);
+    expect(inMenu('Personal Information'), findsOneWidget);
     await tester.tap(find.text('Notifications'));
     await tester.pumpAndSettle();
-    expect(find.text('Notification Centre'), findsOneWidget);
+    expect(inMenu('Notification Settings'), findsOneWidget);
   });
 
   testWidgets('on a phone the settings home is the menu', (tester) async {

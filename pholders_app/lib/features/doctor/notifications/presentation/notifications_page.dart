@@ -52,11 +52,15 @@ class _DoctorNotificationsPageState extends State<DoctorNotificationsPage> {
         notifications = rows;
         _loading = false;
       });
-    } on ApiException catch (e) {
+    } catch (e) {
+      // Whatever went wrong, stop loading: a spinner that never ends looks
+      // like the page is still working.
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = e.message;
+        _error = e is ApiException
+            ? e.message
+            : 'Your notifications could not be loaded.';
       });
     }
   }

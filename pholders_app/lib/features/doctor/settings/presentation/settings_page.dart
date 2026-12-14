@@ -39,19 +39,19 @@ class SettingsPage extends StatelessWidget {
             const SizedBox(height: 28),
             _buildQuickLink(
               context,
-              icon: Icons.notifications_active_outlined,
-              label: 'Notification Centre',
-              subtitle: 'Review your notifications and alert history',
-              onTap: () => context.go(AppRoutes.doctorNotifications),
+              icon: Icons.medical_services_outlined,
+              label: 'Professional Details',
+              subtitle: 'Your practice, its address and consulting hours',
+              onTap: () => context.go(AppRoutes.doctorSettingsProfessional),
             ),
             const SizedBox(height: 12),
             _buildQuickLink(
               context,
-              icon: Icons.cable_outlined,
-              label: 'Linked Services',
-              subtitle:
-                  'Connect medical aid, calendar, and payment integrations',
-              onTap: () => context.go(AppRoutes.doctorSettingsLinkedServices),
+              icon: Icons.notifications_active_outlined,
+              label: 'Notification Settings',
+              subtitle: 'Which notifications you get, and in this browser',
+              onTap: () =>
+                  context.go('${AppRoutes.doctorSettingsPractice}?tab=1'),
             ),
           ],
         ),

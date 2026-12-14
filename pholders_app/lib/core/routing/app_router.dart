@@ -45,11 +45,9 @@ import '../../features/doctor/settings/presentation/account_settings.dart';
 import '../../features/doctor/settings/presentation/practice_settings.dart';
 import '../../features/doctor/settings/presentation/security_settings.dart';
 import '../../features/doctor/settings/presentation/preferences_settings.dart';
-import '../../features/doctor/settings/presentation/integrations_settings.dart';
 import '../../features/doctor/settings/presentation/login_activity.dart';
 import '../../features/public/presentation/qr_prescription_page.dart';
 import '../../features/doctor/settings/presentation/support_legal_settings.dart';
-import '../../shared/pages/linked_services_page.dart';
 
 // ─── Pharmacy pages ───────────────────────────────────────────────────────────
 import '../../features/pharmacy/dashboard/presentation/pharmacy_dashboard_page.dart';
@@ -346,9 +344,11 @@ GoRouter createRouter(Store<AppState> store) {
             path: AppRoutes.doctorSettingsLoginActivity,
             builder: (context, state) => const LoginActivityPage(),
           ),
+          // Linked Services was a placeholder with nothing to link, and is
+          // gone from settings. Its old address leads to the settings home.
           GoRoute(
             path: AppRoutes.doctorSettingsLinkedServices,
-            builder: (context, state) => const IntegrationsSettings(),
+            redirect: (context, state) => AppRoutes.doctorSettings,
           ),
         ],
       ),
@@ -412,9 +412,11 @@ GoRouter createRouter(Store<AppState> store) {
             path: AppRoutes.pharmacySettings,
             builder: (context, state) => const PharmacySettingsPage(),
           ),
+          // Linked Services was a placeholder with nothing to link, and is
+          // gone from settings. Its old address leads to the settings home.
           GoRoute(
             path: AppRoutes.pharmacySettingsLinkedServices,
-            builder: (context, state) => const LinkedServicesPage(),
+            redirect: (context, state) => AppRoutes.pharmacySettings,
           ),
           // Recovered as route names but never registered, so every link
           // to them from the settings sidebar went nowhere.
