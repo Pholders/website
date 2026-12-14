@@ -286,7 +286,7 @@ class _NotificationSettingsState extends State<_NotificationSettings> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'Choose what appears in your Notification Centre and on the '
+                    'Choose what appears in your notifications and on the '
                     'bell. Nothing is emailed or texted.',
                     style: settingsNote,
                   ),
@@ -326,14 +326,6 @@ class _NotificationSettingsState extends State<_NotificationSettings> {
                         onTap: vm.isSaving || _choices == null
                             ? null
                             : () => _save(vm.doctor),
-                      ),
-                      const SizedBox(width: 12),
-                      SettingsButton(
-                        'Open Notification Centre',
-                        width: 220,
-                        height: 34,
-                        filled: false,
-                        onTap: () => context.go(AppRoutes.doctorNotifications),
                       ),
                     ],
                   ),

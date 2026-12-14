@@ -69,9 +69,10 @@ void main() {
     licenseNumber: 'PH-12345',
     city: 'Johannesburg',
     province: 'Gauteng',
+    address: '123 Main Street, Bryanston, Johannesburg',
   );
 
-  test('signup sends all nine fields, by their backend names', () async {
+  test('signup sends all ten fields, by their backend names', () async {
     server = _Server({'success': true, 'message': 'Check your email'});
     final store = storeWith(server);
     store.dispatch(signup);
@@ -87,6 +88,7 @@ void main() {
       'license_number': 'PH-12345',
       'city': 'Johannesburg',
       'province': 'Gauteng',
+      'address': '123 Main Street, Bryanston, Johannesburg',
     });
     // On to the code, as a pharmacy.
     expect(store.state.authState.signupEmail, 'jane@healthplus.co.za');

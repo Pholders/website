@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/secure_url.dart';
+import '../../../../shared/models/location_outcome.dart';
 
 /// The pharmacy's own record, as `/users/pharmacy/profile` returns it.
 ///
@@ -57,9 +58,17 @@ class PharmacyProfileRepository {
   }
 
   /// Sends only [changes]; the server keeps every other column as it was.
-  Future<PharmacyProfile> save(Map<String, dynamic> changes) async {
-    return PharmacyProfile(
-      await _api.put('/users/pharmacy/profile', body: changes),
+  /// Saves [changes] and gives back the saved record. Sending `address`,
+  /// `city` or `province` makes the backend place the pharmacy on the map
+  /// again, which the returned [LocationOutcome] reports, so send them only
+  /// when they changed.
+  Future<({PharmacyProfile profile, LocationOutcome location})> save(
+      Map<String, dynamic> changes) async {
+    final response =
+        await _api.putEnvelope('/users/pharmacy/profile', body: changes);
+    return (
+      profile: PharmacyProfile(response.data),
+      location: LocationOutcome.fromResponse(response.body),
     );
   }
 

@@ -31,6 +31,7 @@ class _DoctorRegisterStep2PageState extends State<DoctorRegisterStep2Page> {
   final _hpcsaController = TextEditingController();
   final _specializationController = TextEditingController();
   final _experienceController = TextEditingController();
+  final _addressController = TextEditingController();
   String _selectedCity = '';
   String _selectedProvince = '';
   String? _error;
@@ -44,6 +45,7 @@ class _DoctorRegisterStep2PageState extends State<DoctorRegisterStep2Page> {
     final hpcsa = _hpcsaController.text.trim();
     final specialization = _specializationController.text.trim();
     final experience = int.tryParse(_experienceController.text.trim());
+    final address = _addressController.text.trim();
 
     String? problem;
     if (clinicName.isEmpty) {
@@ -56,6 +58,8 @@ class _DoctorRegisterStep2PageState extends State<DoctorRegisterStep2Page> {
       problem = 'Years of experience must be a number.';
     } else if (_selectedProvince.isEmpty || _selectedCity.isEmpty) {
       problem = 'Please choose your province and city.';
+    } else if (address.isEmpty) {
+      problem = 'Please enter your practice\'s street address.';
     }
 
     if (problem != null) {
@@ -77,9 +81,7 @@ class _DoctorRegisterStep2PageState extends State<DoctorRegisterStep2Page> {
         clinicName: clinicName,
         city: _selectedCity,
         province: _selectedProvince,
-        // The backend geocodes this field and only resolves place names, so
-        // the chosen city doubles as the practice address.
-        clinicAddress: _selectedCity,
+        clinicAddress: address,
       ),
     );
   }
@@ -111,6 +113,7 @@ class _DoctorRegisterStep2PageState extends State<DoctorRegisterStep2Page> {
     _hpcsaController.dispose();
     _specializationController.dispose();
     _experienceController.dispose();
+    _addressController.dispose();
     super.dispose();
   }
 
@@ -300,6 +303,10 @@ class _DoctorRegisterStep2PageState extends State<DoctorRegisterStep2Page> {
                                     setState(() => _selectedCity = city),
                               ),
                             ),
+                            const SizedBox(height: 8),
+                            _Field(
+                                controller: _addressController,
+                                hint: 'Street address, with suburb'),
                             if (_error != null || vm.errorMessage != null) ...[
                               const SizedBox(height: 8),
                               Text(

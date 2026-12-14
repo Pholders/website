@@ -11,7 +11,6 @@ import 'package:pholders_app/core/network/api_exception.dart';
 import 'package:pholders_app/features/auth/data/doctor_auth_repository.dart';
 import 'package:pholders_app/features/auth/data/models/doctor.dart';
 import 'package:pholders_app/features/auth/data/models/doctor_activity.dart';
-import 'package:pholders_app/features/doctor/settings/presentation/integrations_settings.dart';
 import 'package:pholders_app/features/doctor/settings/presentation/practice_settings.dart';
 import 'package:pholders_app/features/doctor/settings/presentation/preferences_settings.dart';
 import 'package:pholders_app/features/doctor/settings/presentation/security_settings.dart';
@@ -299,13 +298,6 @@ void main() {
   });
 
   group('pages with nothing to set', () {
-    testWidgets('Linked Services lists no invented connections', (tester) async {
-      await show(tester, const IntegrationsSettings());
-      expect(find.textContaining('Last synced'), findsNothing);
-      expect(find.text('Disconnect'), findsNothing);
-      expect(find.textContaining('No outside services can be linked'), findsOneWidget);
-    });
-
     testWidgets('Preferences points to the real notification choices', (tester) async {
       await show(tester, const PreferencesSettings());
       expect(find.text('Quiet Hours'), findsNothing);

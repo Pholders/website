@@ -17,8 +17,6 @@ void navigateDoctorSettings(BuildContext context, String id) {
       context.go('${AppRoutes.doctorSettingsPractice}?tab=0');
     case 'notification_settings':
       context.go('${AppRoutes.doctorSettingsPractice}?tab=1');
-    case 'notification_center':
-      context.go(AppRoutes.doctorNotifications);
     case 'security_settings':
       context.go(AppRoutes.doctorSettingsSecurity);
     case 'device_management':
@@ -27,8 +25,6 @@ void navigateDoctorSettings(BuildContext context, String id) {
       context.go(AppRoutes.doctorSettingsLoginActivity);
     case 'preferences_settings':
       context.go(AppRoutes.doctorSettingsPreferences);
-    case 'linked_services':
-      context.go(AppRoutes.doctorSettingsLinkedServices);
     case 'help_center':
       context.go('${AppRoutes.doctorSettingsSupportLegal}?tab=0');
     case 'privacy_policy':

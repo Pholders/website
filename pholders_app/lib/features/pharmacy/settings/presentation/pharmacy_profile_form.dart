@@ -202,6 +202,12 @@ class _PharmacyProfileFormState extends State<PharmacyProfileForm> {
     for (final field in _fields) {
       if (field.readOnly) continue;
       final text = _controllers[field.column]!.text;
+      // Any of these, even unchanged, makes the backend place the pharmacy
+      // on the map again, and warn that it is only roughly placed.
+      if (_locationColumns.contains(field.column) &&
+          text.trim() == _profile!.text(field.column).trim()) {
+        continue;
+      }
       changes[field.column] = field.required ? text.trim() : blankToNull(text);
     }
     if (widget.includeHours) {
@@ -223,18 +229,27 @@ class _PharmacyProfileFormState extends State<PharmacyProfileForm> {
     return changes;
   }
 
+  static const _locationColumns = {'address', 'city', 'province'};
+
   Future<void> _save() async {
     if (_saving || _profile == null) return;
     if (!(_form.currentState?.validate() ?? false)) return;
     setState(() => _saving = true);
     try {
-      final saved = await _repo.save(_changes());
+      final (:profile, :location) = await _repo.save(_changes());
       if (!mounted) return;
       setState(() {
-        _fill(saved);
+        _fill(profile);
         _saving = false;
       });
-      AppFeedback.success(context, 'Your pharmacy profile is saved');
+      // Whether the pharmacy is exactly on the map decides whether nearby
+      // patients find it.
+      final notice = location.notice('pharmacy');
+      if (notice == null) {
+        AppFeedback.success(context, 'Your pharmacy profile is saved');
+      } else {
+        AppFeedback.info(context, 'Your pharmacy profile is saved. $notice');
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() => _saving = false);

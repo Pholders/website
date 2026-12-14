@@ -48,6 +48,7 @@ class _PracticeDetailsFormState extends State<PracticeDetailsForm> {
   final _hpcsaController = TextEditingController();
   final _specializationController = TextEditingController();
   final _experienceController = TextEditingController();
+  final _addressController = TextEditingController();
   String _selectedCity = '';
   String _selectedProvince = '';
 
@@ -61,6 +62,7 @@ class _PracticeDetailsFormState extends State<PracticeDetailsForm> {
     _hpcsaController.dispose();
     _specializationController.dispose();
     _experienceController.dispose();
+    _addressController.dispose();
     super.dispose();
   }
 
@@ -82,6 +84,9 @@ class _PracticeDetailsFormState extends State<PracticeDetailsForm> {
   String? get _provinceProblem =>
       _selectedProvince.isEmpty ? 'Choose your province' : null;
   String? get _cityProblem => _selectedCity.isEmpty ? 'Choose your city' : null;
+  String? get _addressProblem => _addressController.text.trim().isEmpty
+      ? 'Enter your practice\'s street address'
+      : null;
 
   /// Validates the practice details and submits the whole registration.
   void _register() {
@@ -94,6 +99,7 @@ class _PracticeDetailsFormState extends State<PracticeDetailsForm> {
       _experienceProblem,
       _provinceProblem,
       _cityProblem,
+      _addressProblem,
     ];
     if (problems.any((p) => p != null)) return;
 
@@ -110,9 +116,7 @@ class _PracticeDetailsFormState extends State<PracticeDetailsForm> {
         clinicName: _clinicNameController.text.trim(),
         city: _selectedCity,
         province: _selectedProvince,
-        // The backend geocodes this field and only resolves place names, so
-        // the chosen city doubles as the practice address.
-        clinicAddress: _selectedCity,
+        clinicAddress: _addressController.text.trim(),
       ),
     );
   }
@@ -229,6 +233,16 @@ class _PracticeDetailsFormState extends State<PracticeDetailsForm> {
               error: _selectedProvince.isEmpty ? null : shown(_cityProblem),
               onChanged: (v) => setState(() => _selectedCity = v),
             ),
+          ),
+          const SizedBox(height: 12),
+          SignupField(
+            controller: _addressController,
+            label: 'Street address, with suburb',
+            icon: Icons.place_outlined,
+            keyboardType: TextInputType.streetAddress,
+            autofillHints: const [AutofillHints.fullStreetAddress],
+            error: shown(_addressProblem),
+            onChanged: recheck,
           ),
           if (vm.errorMessage != null) ...[
             const SizedBox(height: 18),

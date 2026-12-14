@@ -29,16 +29,6 @@ const pharmacySettingsMenu = <SettingsMenuItem>[
     subItems: [
       SettingsSubMenuItem(
           id: 'notification_settings', label: 'Notification Settings'),
-      SettingsSubMenuItem(
-          id: 'notification_center', label: 'Notification Centre'),
-    ],
-  ),
-  SettingsMenuItem(
-    id: 'integrations',
-    label: 'Integrations',
-    icon: IconType.integrations,
-    subItems: [
-      SettingsSubMenuItem(id: 'linked_services', label: 'Linked Services'),
     ],
   ),
 ];
@@ -53,8 +43,6 @@ void openPharmacySetting(BuildContext context, String id) {
     'notification_settings' ||
     'preferences_notifications' =>
       AppRoutes.pharmacySettingsNotifications,
-    'notification_center' => AppRoutes.pharmacyNotifications,
-    'linked_services' => AppRoutes.pharmacySettingsLinkedServices,
     _ => null,
   };
   if (route != null) context.go(route);

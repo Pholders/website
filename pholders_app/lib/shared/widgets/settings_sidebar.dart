@@ -174,14 +174,6 @@ class _SettingsSidebarState extends State<SettingsSidebar> {
         ],
       ),
       const SettingsMenuItem(
-        id: 'integrations',
-        label: 'Integrations',
-        icon: IconType.integrations,
-        subItems: [
-          const SettingsSubMenuItem(id: 'linked_services', label: 'Linked Services'),
-        ],
-      ),
-      const SettingsMenuItem(
         id: 'support_legal',
         label: 'Support & Legal',
         icon: IconType.supportLegal,

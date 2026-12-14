@@ -8,6 +8,7 @@ import 'package:pholders_app/features/pharmacy/settings/presentation/pharmacy_de
 import 'package:pholders_app/features/pharmacy/settings/presentation/pharmacy_personal_info_page.dart';
 import 'package:pholders_app/features/pharmacy/settings/presentation/pharmacy_professional_page.dart';
 import 'package:pholders_app/features/pharmacy/settings/presentation/pharmacy_profile_form.dart';
+import 'package:pholders_app/shared/models/location_outcome.dart';
 
 /// Stands in for the server: keeps the record, so what a page saves is what
 /// the next page to open reads.
@@ -18,15 +19,19 @@ class _FakeRepo implements PharmacyProfileRepository {
   final saves = <Map<String, dynamic>>[];
   Object? failSaveWith;
 
+  /// What the next save says became of the map location.
+  LocationOutcome location = const LocationOutcome();
+
   @override
   Future<PharmacyProfile> fetch() async => PharmacyProfile({...record});
 
   @override
-  Future<PharmacyProfile> save(Map<String, dynamic> changes) async {
+  Future<({PharmacyProfile profile, LocationOutcome location})> save(
+      Map<String, dynamic> changes) async {
     if (failSaveWith != null) throw failSaveWith!;
     saves.add(changes);
     record.addAll(changes);
-    return PharmacyProfile({...record});
+    return (profile: PharmacyProfile({...record}), location: location);
   }
 
   final uploads = <(String, String, int)>[];
@@ -179,9 +184,48 @@ void main() {
 
     final sent = repo.saves.single;
     expect(sent['zip_code'], '2021');
-    expect(sent['city'], 'Bryanston');
+    // Unchanged, so not sent: any of these makes the backend place the
+    // pharmacy on the map again.
+    expect(sent.containsKey('address'), isFalse);
+    expect(sent.containsKey('city'), isFalse);
+    expect(sent.containsKey('province'), isFalse);
     expect(sent.containsKey('license_number'), isFalse);
     expect(sent.containsKey('status'), isFalse);
+    expect(find.text('Your pharmacy profile is saved'), findsOneWidget);
+  });
+
+  testWidgets('a new address is sent, and a rough map place is mentioned',
+      (tester) async {
+    final repo = _FakeRepo(_live())
+      ..location = const LocationOutcome(
+          updated: true, precision: 'approximate', warning: 'Drop a pin');
+    await _show(tester, PharmacyDetailsPage(repository: repo));
+
+    await tester.enterText(_field('address'), '61 Jan Smuts Avenue, Rosebank');
+    await tester.tap(find.byKey(const ValueKey('pharmacy-save')));
+    await tester.pumpAndSettle();
+
+    final sent = repo.saves.single;
+    expect(sent['address'], '61 Jan Smuts Avenue, Rosebank');
+    expect(sent.containsKey('city'), isFalse);
+    expect(
+        find.text('Your pharmacy profile is saved. The map shows your '
+            'pharmacy at its suburb or town, not its exact street.'),
+        findsOneWidget);
+  });
+
+  testWidgets('an address not found on the map says the pin did not move',
+      (tester) async {
+    final repo = _FakeRepo(_live())
+      ..location = const LocationOutcome(warning: 'Not found');
+    await _show(tester, PharmacyDetailsPage(repository: repo));
+
+    await tester.enterText(_field('address'), 'Nowhere Lane');
+    await tester.tap(find.byKey(const ValueKey('pharmacy-save')));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('the map still shows your pharmacy where it was'),
+        findsOneWidget);
   });
 
   testWidgets('hours are sent in the shape patients read', (tester) async {

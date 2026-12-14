@@ -261,11 +261,9 @@ List<Middleware<AppState>> createAuthMiddleware({
         store.dispatch(VerificationOtpSentAction(email: doctor.email));
       }
     } on ApiException catch (e) {
-      final message = DoctorAuthRepository.isGeocodingFailure(e)
-          ? 'We could not locate that clinic address. Try the city or suburb '
-              'name on its own, for example "Johannesburg".'
-          : [e.message, ...?e.fieldErrors].join('\n');
-      store.dispatch(DoctorSignupFailureAction(errorMessage: message));
+      store.dispatch(DoctorSignupFailureAction(
+        errorMessage: [e.message, ...?e.fieldErrors].join('\n'),
+      ));
     }
   }
 
@@ -285,6 +283,7 @@ List<Middleware<AppState>> createAuthMiddleware({
         licenseNumber: action.licenseNumber,
         city: action.city,
         province: action.province,
+        address: action.address,
       );
       store.dispatch(
           PharmacySignupSuccessAction(email: action.email, devCode: devCode));
@@ -349,7 +348,7 @@ List<Middleware<AppState>> createAuthMiddleware({
     UpdateDoctorProfileAction action,
   ) async {
     try {
-      final doctor = await doctorAuth.updateProfile(
+      final (:doctor, :location) = await doctorAuth.updateProfile(
         firstName: action.firstName,
         lastName: action.lastName,
         phone: action.phone,
@@ -368,6 +367,7 @@ List<Middleware<AppState>> createAuthMiddleware({
         notificationPreferences: action.notificationPreferences,
       );
       store.dispatch(DoctorProfileLoadedAction(doctor: doctor));
+      action.result?.complete(location);
       // Keep the stored display name in step with the change.
       final token = store.state.authState.token;
       if (token != null) {
@@ -379,6 +379,7 @@ List<Middleware<AppState>> createAuthMiddleware({
       }
     } on ApiException catch (e) {
       store.dispatch(UpdateDoctorProfileFailedAction(errorMessage: e.message));
+      action.result?.completeError(e);
     }
   }
 

@@ -95,6 +95,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(city).last);
       await tester.pumpAndSettle();
+      await tester.enterText(field('Street address, with suburb'),
+          '12 Ballyclare Drive, Bryanston');
 
       await tester.tap(find.text('Create account'));
       await tester.pumpAndSettle();
@@ -104,6 +106,8 @@ void main() {
       expect(sent.experience, 7);
       expect(sent.province, 'Gauteng');
       expect(sent.city, city);
+      // Saved as typed, not replaced by the city.
+      expect(sent.clinicAddress, '12 Ballyclare Drive, Bryanston');
     });
 
     testWidgets("the server's problem is shown", (tester) async {

@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/notifications/web_push_service.dart';
-import '../../../../core/routing/app_routes.dart';
 import '../../../../shared/widgets/app_feedback.dart';
 import '../../../../shared/widgets/logo_loader.dart';
 import '../../../../shared/widgets/settings_shell.dart';
@@ -83,12 +81,13 @@ class _PharmacyNotificationSettingsPageState
         _prefs = prefs;
         _loading = false;
       });
-    } on ApiException catch (e) {
+    } catch (e) {
+      // Whatever went wrong, stop loading and offer to try again.
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _unavailable = e.statusCode == 404;
-        _error = e.message;
+        _unavailable = e is ApiException && e.statusCode == 404;
+        _error = e is ApiException ? e.message : null;
       });
     }
   }
@@ -163,10 +162,6 @@ class _PharmacyNotificationSettingsPageState
           _sectionTitle('This browser'),
           const SizedBox(height: 12),
           _buildPush(),
-          const SizedBox(height: 24),
-          _sectionTitle('Your notifications'),
-          const SizedBox(height: 12),
-          _buildInboxLink(),
         ],
       ),
     );
@@ -232,17 +227,6 @@ class _PharmacyNotificationSettingsPageState
       status == WebPushStatus.on,
       usable && !_pushBusy ? _setPush : null,
       key: const ValueKey('browser-notifications'),
-    );
-  }
-
-  Widget _buildInboxLink() {
-    return _note(
-      text: 'Every notification you have been sent, newest first.',
-      icon: Icons.inbox_outlined,
-      action: (
-        'View notifications',
-        () => context.go(AppRoutes.pharmacyNotifications),
-      ),
     );
   }
 
