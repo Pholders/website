@@ -30,14 +30,11 @@ import '../../orders/redux/orders_actions.dart';
 
 // ─── Colors from Figma ─────────────────────────────────────────────────────
 const Color _teal = Color(0xFF309CA3);
-const Color _tealBorder = Color(0xFF6DD0D8);
 const Color _cardBg = Colors.white;
 const Color _textDark = Color(0xFF000000);
 const Color _textMuted = Color(0x66000000); // rgba(0,0,0,0.4)
 const Color _textLight = Color(0x40000000); // rgba(0,0,0,0.25)
 const Color _sectionBorder = Color(0xFF6DD0D8);
-const Color _orangeAccent = Color(0xA8FC9300); // rgba(252,147,0,0.66)
-const Color _statusDotOrange = Color(0xA8FC9300);
 const Color _bgLight = Color(0x33309CA3); // rgba(109,208,216,0.2)
 
 /// Below this height the cards cannot fit, so the page scrolls.
@@ -254,50 +251,63 @@ class _PharmacyDashboardPageState extends State<PharmacyDashboardPage> {
   // ─── Stats Section ───────────────────────────────────────────────────────
   Widget _buildStatsSection(_DashboardViewModel vm) {
     String count(int value, bool loaded) => loaded ? '$value' : '–';
-    return _card(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-      child: Row(
-        children: [
-          Expanded(
-            child: _buildStatItem(
-              'New Orders',
-              count(vm.newOrders, vm.ordersLoaded),
-              'Waiting to be accepted',
-              'assets/black-pill-icon.png',
-            ),
+    final items = [
+      _buildStatItem(
+        'New Orders',
+        count(vm.newOrders, vm.ordersLoaded),
+        'Waiting to be accepted',
+        'assets/black-pill-icon.png',
+      ),
+      _buildStatItem(
+        'Pending Dispensing',
+        count(vm.awaiting.length, vm.scriptsLoaded),
+        'Claimed, not yet dispensed',
+        'assets/dispensing-icon.png',
+      ),
+      _buildStatItem(
+        'Ready for Pickup',
+        count(vm.readyForPickup, vm.ordersLoaded),
+        'Awaiting collection',
+        'assets/pickup-icon.png',
+      ),
+      _buildStatItem(
+        'Completed',
+        count(vm.dispensedCount, vm.scriptsLoaded),
+        'Scripts dispensed',
+        'assets/completed-icon.png',
+      ),
+    ];
+    Widget row(List<Widget> cells) => IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < cells.length; i++) ...[
+                if (i > 0) _buildVerticalDivider(),
+                Expanded(child: cells[i]),
+              ],
+            ],
           ),
-          _buildVerticalDivider(),
-          Expanded(
-            child: _buildStatItem(
-              'Pending Dispensing',
-              count(vm.awaiting.length, vm.scriptsLoaded),
-              'Claimed, not yet dispensed',
-              'assets/dispensing-icon.png',
-            ),
-          ),
-          _buildVerticalDivider(),
-          Expanded(
-            child: _buildStatItem(
-              'Ready for Pickup',
-              count(vm.readyForPickup, vm.ordersLoaded),
-              'Awaiting collection',
-              'assets/pickup-icon.png',
-            ),
-          ),
-          _buildVerticalDivider(),
-          Expanded(
-            child: _buildStatItem(
-              'Completed',
-              count(vm.dispensedCount, vm.scriptsLoaded),
-              'Scripts dispensed',
-              'assets/completed-icon.png',
-            ),
-          ),
-        ],
+        );
+    // On a phone four in a row leave each too narrow to read: two by two.
+    // Decided outside the card, which sizes itself to what it holds.
+    return LayoutBuilder(
+      builder: (context, constraints) => _card(
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+        child: constraints.maxWidth < 560
+            ? Column(
+                children: [
+                  row(items.sublist(0, 2)),
+                  const Divider(height: 20, color: Color(0xFFE5E7EB)),
+                  row(items.sublist(2)),
+                ],
+              )
+            : row(items),
       ),
     );
   }
 
+  /// One figure, in the doctor's stat style: icon in a pale circle, the
+  /// label, the number large and light, and what it counts underneath.
   Widget _buildStatItem(
       String label, String value, String subtitle, String iconAsset) {
     return Column(
@@ -305,46 +315,35 @@ class _PharmacyDashboardPageState extends State<PharmacyDashboardPage> {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Container(
-          width: 32,
-          height: 28,
-          decoration: BoxDecoration(
-            color: _bgLight,
-            borderRadius: BorderRadius.circular(100),
+          width: 38,
+          height: 38,
+          padding: const EdgeInsets.all(9),
+          decoration: const BoxDecoration(
+            color: Color(0xFFE0F4F5),
+            shape: BoxShape.circle,
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(5),
-            child: Image.asset(iconAsset, width: 18, height: 18),
-          ),
+          child: Image.asset(iconAsset, width: 20, height: 20),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         Text(
           label,
-          style: const TextStyle(
-            fontSize: 9,
-            color: _textDark,
-            fontFamily: 'Sora',
-          ),
           textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 12, color: Colors.black),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 2),
         Text(
           value,
           style: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            color: _textDark,
-            fontFamily: 'Sora',
+            fontSize: 26,
+            fontWeight: FontWeight.w400,
+            color: Colors.black,
           ),
         ),
         const SizedBox(height: 2),
         Text(
           subtitle,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 7,
-            color: _textMuted,
-            fontFamily: 'Sora',
-          ),
+          style: const TextStyle(fontSize: 11, color: DashboardFrame.muted),
         ),
       ],
     );
@@ -509,11 +508,9 @@ class _PharmacyDashboardPageState extends State<PharmacyDashboardPage> {
           Text(
             label,
             style: const TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              color: _textMuted,
-              fontFamily: 'Sora',
-              letterSpacing: 0.3,
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: DashboardFrame.muted,
             ),
           ),
           const SizedBox(width: 8),
@@ -524,63 +521,45 @@ class _PharmacyDashboardPageState extends State<PharmacyDashboardPage> {
   }
 
   Widget _buildOrderTimelineItem(BuildContext context, PharmacyOrder order) {
-    final accent = switch (order.status) {
-      OrderStatus.pending => _orangeAccent,
-      OrderStatus.ready => _teal,
-      OrderStatus.claimRejected => const Color(0xFFF0181C),
-      _ => _tealBorder,
-    };
+    final tone = _orderTone(order.status);
+    final accent = _toneColour(tone);
     final created = order.createdAt?.toLocal();
     return InkWell(
       key: ValueKey('dashboard-order-${order.id}'),
       onTap: () => context.go(AppRoutes.pharmacyOrderDetail
           .replaceFirst(':orderId', '${order.id}')),
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // Time label
+          // Time, on the timeline
           SizedBox(
             width: 44,
             child: Text(
               created == null ? '' : clockTime(created),
-              style: const TextStyle(
-                fontSize: 9,
-                fontWeight: FontWeight.w700,
-                color: _textLight,
-                fontFamily: 'Sora',
-              ),
+              style: const TextStyle(fontSize: 11, color: DashboardFrame.muted),
             ),
           ),
-          // Dot
           Container(
-            width: 6,
-            height: 6,
+            width: 7,
+            height: 7,
             decoration: BoxDecoration(shape: BoxShape.circle, color: accent),
           ),
-          // Connector line
-          Container(
-            width: 30,
-            height: 1,
-            color: accent.withValues(alpha: 0.4),
-          ),
-          // Card
+          Container(width: 22, height: 1, color: const Color(0xFFD5E6E8)),
+          // The card: light mint with a status edge, as the doctor's
+          // appointment cards are, and dark text.
           Expanded(
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(12),
               child: Container(
-                decoration: BoxDecoration(
-                  color: const Color(0x80309CA3).withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(8),
-                ),
+                color: _rowBg,
                 child: IntrinsicHeight(
                   child: Row(
                     children: [
                       Container(width: 4, color: accent),
                       Expanded(
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 8),
+                          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
                           child: Row(
                             children: [
                               Expanded(
@@ -591,45 +570,35 @@ class _PharmacyDashboardPageState extends State<PharmacyDashboardPage> {
                                     Text(
                                       order.patientName ?? 'Patient',
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: _textDark,
-                                        fontFamily: 'Sora',
-                                      ),
+                                      style: _nameStyle,
                                     ),
-                                    const SizedBox(height: 2),
+                                    const SizedBox(height: 3),
                                     Text(
                                       [
                                         order.reference,
                                         if (order.prescriptionNumber != null)
-                                          order.prescriptionNumber!,
+                                          shortScriptNumber(
+                                              order.prescriptionNumber!),
                                       ].join(' · '),
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        color: _textLight,
-                                        fontFamily: 'Sora',
-                                      ),
+                                      style: _detailStyle,
                                     ),
-                                    const SizedBox(height: 2),
-                                    _statusLine(order.status.label, accent),
+                                    const SizedBox(height: 6),
+                                    StatusChip(
+                                        label: order.status.label, tone: tone),
                                   ],
                                 ),
                               ),
+                              const SizedBox(width: 8),
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Text(
                                     created == null ? '' : shortDate(created),
-                                    style: const TextStyle(
-                                      fontSize: 9,
-                                      color: _textMuted,
-                                      fontFamily: 'Sora',
-                                    ),
+                                    style: _detailStyle,
                                   ),
-                                  const SizedBox(height: 4),
+                                  const SizedBox(height: 6),
                                   _pill('Open'),
                                 ],
                               ),
@@ -647,6 +616,36 @@ class _PharmacyDashboardPageState extends State<PharmacyDashboardPage> {
       ),
     );
   }
+
+  /// What an order's status means, for its colour.
+  static StatusTone _orderTone(OrderStatus status) => switch (status) {
+        OrderStatus.pending => StatusTone.waiting,
+        OrderStatus.ready || OrderStatus.pickedUp => StatusTone.done,
+        OrderStatus.claimRejected ||
+        OrderStatus.rejected ||
+        OrderStatus.cancelled =>
+          StatusTone.problem,
+        OrderStatus.unknown => StatusTone.closed,
+        _ => StatusTone.active,
+      };
+
+  /// The card edge and timeline dot for a [tone], matching its chip.
+  static Color _toneColour(StatusTone tone) => switch (tone) {
+        StatusTone.waiting => const Color(0xFFF5A623),
+        StatusTone.active => const Color(0xFF2E9FA5),
+        StatusTone.done => const Color(0xFF1E8E4F),
+        StatusTone.problem => const Color(0xFFD10000),
+        StatusTone.closed => const Color(0xFF9AA7A9),
+      };
+
+  static const Color _rowBg = Color(0xFFF1F9FA);
+  static const TextStyle _nameStyle = TextStyle(
+    fontSize: 14,
+    fontWeight: FontWeight.w500,
+    color: Colors.black,
+  );
+  static const TextStyle _detailStyle =
+      TextStyle(fontSize: 12, color: Color(0xFF5F6F71));
 
   // ─── Incoming Prescriptions Section ──────────────────────────────────────
   Widget _buildIncomingPrescriptionsSection(
@@ -693,32 +692,34 @@ class _PharmacyDashboardPageState extends State<PharmacyDashboardPage> {
   }
 
   /// One claimed script, laid out like an order row so the two cards read
-  /// alike side by side: who, which script and medicine, when it was
+  /// alike side by side: who, which medicine, which script and when it was
   /// claimed, and the way to dispense it.
   Widget _buildPrescriptionRow(
       BuildContext context, ClaimedPrescription script) {
     final claimed = script.claimedAt?.toLocal();
     return Container(
       key: ValueKey('dashboard-script-${script.id}'),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
-        color: _bgLight.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: _bgLight),
+        color: _rowBg,
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         children: [
-          Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: _bgLight,
-              border: Border.all(color: _teal, width: 1),
+          // Initials, as the doctor's patient lists show them.
+          CircleAvatar(
+            radius: 18,
+            backgroundColor: const Color(0xFF2E9FA5),
+            child: Text(
+              _initials(script.patientName),
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
             ),
-            child: const Icon(Icons.person, size: 15, color: _teal),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -726,62 +727,36 @@ class _PharmacyDashboardPageState extends State<PharmacyDashboardPage> {
                 Text(
                   script.patientName,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: _textDark,
-                    fontFamily: 'Sora',
-                  ),
+                  style: _nameStyle,
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 3),
+                Text(
+                  script.medicineSummary,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 12, color: Color(0xFF2F3B3D)),
+                ),
+                const SizedBox(height: 3),
                 Row(
                   children: [
-                    Flexible(
+                    Tooltip(
+                      message: script.number,
                       child: Text(
-                        script.number,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 11,
-                            color: _textLight,
-                            fontFamily: 'Sora'),
+                        shortScriptNumber(script.number),
+                        style: _detailStyle,
                       ),
                     ),
-                    const Text(' · ',
-                        style: TextStyle(fontSize: 11, color: _textLight)),
-                    Flexible(
-                      child: Text(
-                        script.medicineSummary,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 11,
-                            color: _textLight,
-                            fontFamily: 'Sora'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                _statusLine('New', _statusDotOrange),
-                if (claimed != null) ...[
-                  const SizedBox(height: 3),
-                  Row(
-                    children: [
-                      const Icon(Icons.schedule, size: 11, color: _textMuted),
-                      const SizedBox(width: 4),
+                    if (claimed != null)
                       Flexible(
                         child: Text(
-                          'Claimed ${fullDate(claimed)} · ${clockTime(claimed)}',
+                          ' · Claimed ${fullDate(claimed)} · '
+                          '${clockTime(claimed)}',
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 10,
-                            color: _textMuted,
-                            fontFamily: 'Sora',
-                          ),
+                          style: _detailStyle,
                         ),
                       ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ],
             ),
           ),
@@ -790,11 +765,20 @@ class _PharmacyDashboardPageState extends State<PharmacyDashboardPage> {
             onTap: () => context.go(AppRoutes.pharmacyPrescriptionDetail
                 .replaceFirst(':prescriptionId', '${script.id}')),
             borderRadius: BorderRadius.circular(25),
-            child: _pill('Dispense'),
+            child: _pill('Dispense', solid: true),
           ),
         ],
       ),
     );
+  }
+
+  static String _initials(String name) {
+    final parts =
+        name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty) return '?';
+    final first = parts.first[0];
+    final last = parts.length > 1 ? parts.last[0] : '';
+    return '$first$last'.toUpperCase();
   }
 
   // ─── Shared pieces ───────────────────────────────────────────────────────
@@ -868,7 +852,9 @@ class _PharmacyDashboardPageState extends State<PharmacyDashboardPage> {
       onPressed: () => context.go(route),
       child: Text(
         label,
-        style: const TextStyle(fontSize: 11, color: _teal, fontFamily: 'Sora'),
+        // The doctor's "View all": teal, at a size that reads as a link.
+        style: const TextStyle(
+            fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF2E9FA5)),
       ),
     );
   }
@@ -925,48 +911,21 @@ class _PharmacyDashboardPageState extends State<PharmacyDashboardPage> {
         ),
       );
 
-  Widget _statusLine(String label, Color colour) {
-    return Row(
-      children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: colour,
-          ),
-        ),
-        const SizedBox(width: 4),
-        Flexible(
-          child: Text(
-            label,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 10,
-              color: _textLight,
-              fontFamily: 'Sora',
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _pill(String label) {
+  /// [solid] for the main action (Dispense): teal with white text. Else
+  /// the doctor's pale pill with teal text (Open).
+  Widget _pill(String label, {bool solid = false}) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       decoration: BoxDecoration(
-        color: _tealBorder,
+        color: solid ? const Color(0xFF2E9FA5) : const Color(0xFFE0F4F5),
         borderRadius: BorderRadius.circular(25),
-        border: Border.all(color: Colors.black.withValues(alpha: 0.1)),
       ),
       child: Text(
         label,
-        style: const TextStyle(
-          fontSize: 11,
+        style: TextStyle(
+          fontSize: 12,
           fontWeight: FontWeight.w600,
-          color: Colors.white,
-          fontFamily: 'SF Pro',
+          color: solid ? Colors.white : const Color(0xFF2E9FA5),
         ),
       ),
     );
@@ -1115,3 +1074,13 @@ String fullDate(DateTime day) => '${shortDate(day)} ${day.year}';
 /// "08:20".
 String clockTime(DateTime at) =>
     '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
+
+/// A script number short enough to read in a list: "RX-…77E77B00" for the
+/// long generated ones, whose end is the part that tells them apart. Short
+/// numbers are shown whole.
+String shortScriptNumber(String number) {
+  if (number.length <= 14) return number;
+  final dash = number.indexOf('-');
+  final prefix = dash > 0 && dash <= 4 ? number.substring(0, dash + 1) : '';
+  return '$prefix…${number.substring(number.length - 8)}';
+}

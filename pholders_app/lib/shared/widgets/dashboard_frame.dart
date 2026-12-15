@@ -77,3 +77,57 @@ class DashboardAlertBar extends StatelessWidget {
     );
   }
 }
+
+/// A status as the doctor's tables show one: a tinted label with a dot.
+/// [StatusChip.tone] gives the shared colours for what a status means.
+class StatusChip extends StatelessWidget {
+  const StatusChip({
+    super.key,
+    required this.label,
+    required this.tone,
+  });
+
+  final String label;
+  final StatusTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final (background, foreground) = switch (tone) {
+      StatusTone.waiting => (const Color(0xFFFFF1CC), const Color(0xFFB26A00)),
+      StatusTone.active => (const Color(0xFFE0F4F5), const Color(0xFF2E9FA5)),
+      StatusTone.done => (const Color(0xFFDDF5E6), const Color(0xFF1E8E4F)),
+      StatusTone.problem => (const Color(0xFFFFE4E4), const Color(0xFFD10000)),
+      StatusTone.closed => (const Color(0xFFF0F2F2), const Color(0xFF7C8B8D)),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration:
+                BoxDecoration(color: foreground, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              label,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, color: foreground),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What a status means, for its colour: waiting on the user, under way,
+/// done well, gone wrong, or over.
+enum StatusTone { waiting, active, done, problem, closed }
