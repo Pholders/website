@@ -4,8 +4,11 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/app_state.dart';
 import '../../core/auth/auth_actions.dart';
+import '../../core/auth/logout.dart';
+import '../../core/di/service_locator.dart';
 import '../../core/network/secure_url.dart';
 import '../../core/routing/app_routes.dart';
+import '../../features/pharmacy/settings/data/pharmacy_profile.dart';
 import '../../shared/constants/app_constants.dart';
 import '../theme/app_theme.dart';
 
@@ -26,6 +29,10 @@ class _SidebarItem {
 /// White background, PHolders logo at top, nav items on a light card with a
 /// pale teal pill and teal edge marker for the active one, the "Activate
 /// Membership" card, and the doctor's photo and name at the bottom.
+///
+/// The pharmacy has the same sidebar since 2026-12-15, so both portals look
+/// alike: its logo and name take the photo's place, and it has no membership
+/// card.
 class AppSidebar extends StatelessWidget {
   const AppSidebar({
     super.key,
@@ -117,23 +124,28 @@ class AppSidebar extends StatelessWidget {
     ),
     _SidebarItem(
       label: 'Manage Orders',
-      iconAsset: 'assets/billing-icon.png',
+      iconAsset: 'assets/orders-icon.png',
       route: AppRoutes.pharmacyOrders,
     ),
     _SidebarItem(
       label: 'Inventory',
-      iconAsset: 'assets/settings-icon.png',
+      iconAsset: 'assets/operations-icon.png',
       route: AppRoutes.pharmacyInventory,
     ),
     _SidebarItem(
       label: 'Dispensing Queue',
-      iconAsset: 'assets/appointments-icon.png',
+      iconAsset: 'assets/dispensing-icon.png',
       route: AppRoutes.pharmacyDispensingQueue,
     ),
     _SidebarItem(
       label: 'Patients',
       iconAsset: 'assets/patients-icon.png',
       route: AppRoutes.pharmacyPatients,
+    ),
+    _SidebarItem(
+      label: 'Reports',
+      iconAsset: 'assets/Insights-icon.png',
+      route: AppRoutes.pharmacyReports,
     ),
     _SidebarItem(
       label: 'Billing & Payments',
@@ -149,8 +161,8 @@ class AppSidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final items =
-        role == AppConstants.roleDoctor ? _doctorItems : _pharmacyItems;
+    final isPharmacy = role == AppConstants.rolePharmacy;
+    final items = isPharmacy ? _pharmacyItems : _doctorItems;
     final currentLocation = GoRouterState.of(context).matchedLocation;
     // The item whose route is the longest match for where we are, so that
     // Help & Support (under /settings) is not also shown as Settings.
@@ -248,8 +260,8 @@ class AppSidebar extends StatelessWidget {
                     const Spacer(),
                     const SizedBox(height: 16),
 
-                    // ── Activate Membership card ─────────────────────────────────
-                    if (!isIconOnly) ...[
+                    // ── Activate Membership card (the doctor's only) ─────────────
+                    if (!isIconOnly && !isPharmacy) ...[
                       Container(
                         width: 250,
                         margin: const EdgeInsets.only(left: 46),
@@ -296,11 +308,11 @@ class AppSidebar extends StatelessWidget {
                       const SizedBox(height: 16),
                     ],
 
-                    // ── Doctor profile ───────────────────────────────────────────
+                    // ── Who is signed in ─────────────────────────────────────────
                     if (!isIconOnly)
-                      const Padding(
-                        padding: EdgeInsets.only(left: 47, right: 9),
-                        child: _ProfileBlock(),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 47, right: 9),
+                        child: _ProfileBlock(pharmacy: isPharmacy),
                       ),
                     const SizedBox(height: 16),
                   ],
@@ -362,7 +374,10 @@ class AppSidebar extends StatelessWidget {
 /// foot, as in the design: the card is narrower than the bar and centred on
 /// it, and the bar overlaps its bottom edge.
 class _ProfileBlock extends StatelessWidget {
-  const _ProfileBlock();
+  const _ProfileBlock({this.pharmacy = false});
+
+  /// A pharmacy's logo and name, not a doctor's photo.
+  final bool pharmacy;
 
   static const double photoWidth = 183;
   static const double photoHeight = 165;
@@ -371,7 +386,7 @@ class _ProfileBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const SizedBox(
+    return SizedBox(
       height: photoHeight + barHeight - overlap,
       child: Stack(
         alignment: Alignment.topCenter,
@@ -380,8 +395,8 @@ class _ProfileBlock extends StatelessWidget {
             top: 0,
             width: photoWidth,
             height: photoHeight,
-            // The signed-in doctor's own photo.
-            child: _SidebarPhoto(),
+            // The signed-in doctor's own photo, or the pharmacy's logo.
+            child: pharmacy ? const _PharmacyLogo() : const _SidebarPhoto(),
           ),
           Positioned(
             left: 0,
@@ -389,7 +404,7 @@ class _ProfileBlock extends StatelessWidget {
             bottom: 0,
             height: barHeight,
             // Name bar — the signed-in user, and logout.
-            child: _SignedInUserBar(),
+            child: _SignedInUserBar(pharmacy: pharmacy),
           ),
         ],
       ),
@@ -433,6 +448,71 @@ class _SidebarPhoto extends StatelessWidget {
                   url,
                   fit: BoxFit.contain,
                   alignment: Alignment.bottomCenter,
+                  errorBuilder: (context, _, __) => placeholder,
+                ),
+        );
+      },
+    );
+  }
+}
+
+/// The pharmacy's logo on the card the name bar overlaps, as the doctor's
+/// photo is shown. Loads the profile if nothing has yet; a plain pharmacy
+/// mark stands in until then, and when there is no logo.
+class _PharmacyLogo extends StatefulWidget {
+  const _PharmacyLogo();
+
+  @override
+  State<_PharmacyLogo> createState() => _PharmacyLogoState();
+}
+
+class _PharmacyLogoState extends State<_PharmacyLogo> {
+  PharmacyProfileRepository? get _repo =>
+      sl.isRegistered<PharmacyProfileRepository>()
+          ? sl<PharmacyProfileRepository>()
+          : null;
+
+  @override
+  void initState() {
+    super.initState();
+    final repo = _repo;
+    // A failed load leaves the plain mark; the sidebar is not worth an error.
+    if (repo != null && repo.current.value == null) {
+      repo.fetch().then((_) {}, onError: (_) {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const placeholder = Center(
+      key: ValueKey('no-logo'),
+      child: Icon(Icons.local_pharmacy_outlined,
+          size: 72, color: Color(0xFFC9D3D4)),
+    );
+    final repo = _repo;
+    final card = BoxDecoration(
+      color: const Color(0xFFF2F3F3),
+      borderRadius: BorderRadius.circular(20),
+    );
+    if (repo == null) {
+      return DecoratedBox(decoration: card, child: placeholder);
+    }
+    return ValueListenableBuilder<PharmacyProfile?>(
+      valueListenable: repo.current,
+      builder: (context, profile, _) {
+        final url = profile?.logoUrl;
+        return Container(
+          clipBehavior: Clip.antiAlias,
+          // Clear of the name bar that overlaps the card's foot.
+          padding: const EdgeInsets.fromLTRB(
+              16, 16, 16, 16 + _ProfileBlock.overlap),
+          decoration: card,
+          child: url == null
+              ? placeholder
+              : Image.network(
+                  url,
+                  key: const ValueKey('sidebar-logo'),
+                  fit: BoxFit.contain,
                   errorBuilder: (context, _, __) => placeholder,
                 ),
         );
@@ -530,12 +610,31 @@ class _SidebarTile extends StatelessWidget {
 /// Reads the name from the Redux store rather than hardcoding it, so it
 /// reflects the account that actually authenticated.
 class _SignedInUserBar extends StatelessWidget {
-  const _SignedInUserBar();
+  const _SignedInUserBar({this.pharmacy = false});
+
+  /// Shows the pharmacy's name, from its profile, rather than a person's.
+  final bool pharmacy;
 
   @override
   Widget build(BuildContext context) {
+    if (!pharmacy) return _bar(context);
+    final repo = sl.isRegistered<PharmacyProfileRepository>()
+        ? sl<PharmacyProfileRepository>()
+        : null;
+    if (repo == null) return _bar(context);
+    return ValueListenableBuilder<PharmacyProfile?>(
+      valueListenable: repo.current,
+      builder: (context, profile, _) {
+        final name = profile?.text('pharmacy_name').trim() ?? '';
+        return _bar(context, name: name.isEmpty ? null : name);
+      },
+    );
+  }
+
+  Widget _bar(BuildContext context, {String? name}) {
     return StoreConnector<AppState, String>(
       converter: (store) {
+        if (name != null) return name;
         final auth = store.state.authState;
         // Prefer the full profile once it has loaded — it carries the proper
         // first/last name rather than whatever the login summary returned.
@@ -552,6 +651,11 @@ class _SignedInUserBar extends StatelessWidget {
           child: InkWell(
             borderRadius: BorderRadius.circular(20),
             onTap: () {
+              if (pharmacy) {
+                // As the pharmacy's own sidebar did: out, and to the login.
+                performLogout(context);
+                return;
+              }
               // The router guard sends the user to /login once the store
               // reports no session, so no explicit navigation is needed.
               StoreProvider.of<AppState>(context)
@@ -564,13 +668,17 @@ class _SignedInUserBar extends StatelessWidget {
                 child: Row(
                   children: [
                     Expanded(
+                      // A pharmacy's name runs longer than a doctor's, so
+                      // it gets two smaller lines.
                       child: Text(
                         displayName,
+                        maxLines: pharmacy ? 2 : 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 24,
+                        style: TextStyle(
+                          fontSize: pharmacy ? 18 : 24,
                           fontWeight: FontWeight.w400,
                           color: Colors.black,
+                          height: pharmacy ? 1.15 : null,
                         ),
                       ),
                     ),

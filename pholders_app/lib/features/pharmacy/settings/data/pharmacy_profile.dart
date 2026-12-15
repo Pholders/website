@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/secure_url.dart';
@@ -49,12 +50,18 @@ class PharmacyProfile {
 
 /// Reads and saves the signed-in pharmacy's profile.
 class PharmacyProfileRepository {
-  const PharmacyProfileRepository(this._api);
+  PharmacyProfileRepository(this._api);
 
   final ApiClient _api;
 
+  /// The profile as last read or saved, null until then. The sidebar shows
+  /// the logo and name from it, so a new logo appears there at once.
+  final ValueNotifier<PharmacyProfile?> current = ValueNotifier(null);
+
   Future<PharmacyProfile> fetch() async {
-    return PharmacyProfile(await _api.get('/users/pharmacy/profile'));
+    final profile = PharmacyProfile(await _api.get('/users/pharmacy/profile'));
+    current.value = profile;
+    return profile;
   }
 
   /// Sends only [changes]; the server keeps every other column as it was.
@@ -66,8 +73,10 @@ class PharmacyProfileRepository {
       Map<String, dynamic> changes) async {
     final response =
         await _api.putEnvelope('/users/pharmacy/profile', body: changes);
+    final profile = PharmacyProfile(response.data);
+    current.value = profile;
     return (
-      profile: PharmacyProfile(response.data),
+      profile: profile,
       location: LocationOutcome.fromResponse(response.body),
     );
   }
@@ -95,12 +104,15 @@ class PharmacyProfileRepository {
       }),
     );
     final url = data['profile_image'] ?? data['logoUrl'] ?? data['logo_url'];
-    return url is String && url.isNotEmpty ? url : null;
+    final saved = url is String && url.isNotEmpty ? url : null;
+    if (saved != null) current.value = current.value?.withLogo(saved);
+    return saved;
   }
 
   /// Takes the logo away. Fine when there is none.
   Future<void> removeLogo() async {
     await _api.delete('/users/pharmacy/profile/logo');
+    current.value = current.value?.withLogo(null);
   }
 }
 

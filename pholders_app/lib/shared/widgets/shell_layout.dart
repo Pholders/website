@@ -9,7 +9,6 @@ import '../utils/responsive_helper.dart';
 import 'app_sidebar.dart';
 import 'app_top_navbar.dart';
 import 'doctor_search_scope.dart';
-import 'pharmacy_sidebar.dart';
 import 'push_permission_prompt.dart';
 
 /// The shared authenticated shell that wraps every protected page.
@@ -114,9 +113,8 @@ class _ShellLayoutState extends State<ShellLayout> {
   Widget _buildSidebar({required bool collapsed, bool canCollapse = true}) {
     final folded = canCollapse ? _collapsedChoice ?? collapsed : false;
     final toggle = canCollapse ? () => _setCollapsed(!folded) : null;
-    if (widget.role == AppConstants.rolePharmacy) {
-      return PharmacySidebar(collapsed: folded, onToggleCollapsed: toggle);
-    }
+    // One sidebar for both roles since 2026-12-15, so the pharmacy portal
+    // looks like the doctor's.
     return AppSidebar(
       role: widget.role,
       collapsed: folded,

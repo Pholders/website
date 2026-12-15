@@ -8,7 +8,6 @@ import 'package:pholders_app/core/routing/app_routes.dart';
 import 'package:pholders_app/shared/theme/app_theme.dart';
 import 'package:pholders_app/shared/utils/local_prefs.dart';
 import 'package:pholders_app/shared/widgets/app_sidebar.dart';
-import 'package:pholders_app/shared/widgets/pharmacy_sidebar.dart';
 import 'package:pholders_app/shared/widgets/shell_layout.dart';
 import 'package:redux/redux.dart';
 
@@ -64,13 +63,13 @@ void main() {
   }
 
   double sidebarWidth(WidgetTester tester) =>
-      tester.getSize(find.byType(PharmacySidebar)).width;
+      tester.getSize(find.byType(AppSidebar)).width;
 
   final toggle = find.byKey(const ValueKey('sidebar-collapse'));
 
   testWidgets('settings keep the sidebar expanded', (tester) async {
     await show(tester, AppRoutes.pharmacySettings);
-    expect(sidebarWidth(tester), AppTheme.sidebarWidth);
+    expect(sidebarWidth(tester), AppSidebar.expandedWidth);
     expect(find.text('Settings'), findsWidgets);
   });
 
@@ -85,7 +84,7 @@ void main() {
 
     await tester.tap(toggle);
     await tester.pumpAndSettle();
-    expect(sidebarWidth(tester), AppTheme.sidebarWidth);
+    expect(sidebarWidth(tester), AppSidebar.expandedWidth);
   });
 
   testWidgets('the choice stays while moving between pages', (tester) async {
@@ -111,7 +110,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox());
     await show(tester, AppRoutes.pharmacyDashboard);
-    expect(sidebarWidth(tester), AppTheme.sidebarWidth);
+    expect(sidebarWidth(tester), AppSidebar.expandedWidth);
   });
 
   testWidgets('a tablet expanded by hand stays expanded after a reload',
@@ -121,7 +120,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox());
     await show(tester, AppRoutes.pharmacyDashboard, width: 900);
-    expect(sidebarWidth(tester), AppTheme.sidebarWidth);
+    expect(sidebarWidth(tester), AppSidebar.expandedWidth);
   });
 
   testWidgets('on a tablet it starts as icons and can be expanded',
@@ -130,12 +129,12 @@ void main() {
     expect(sidebarWidth(tester), AppTheme.sidebarRailWidth);
     await tester.tap(toggle);
     await tester.pumpAndSettle();
-    expect(sidebarWidth(tester), AppTheme.sidebarWidth);
+    expect(sidebarWidth(tester), AppSidebar.expandedWidth);
   });
 
   testWidgets("the phone's drawer has no collapse button", (tester) async {
     await show(tester, AppRoutes.pharmacyDashboard, width: 380);
-    expect(find.byType(PharmacySidebar), findsNothing);
+    expect(find.byType(AppSidebar), findsNothing);
     expect(toggle, findsNothing);
   });
 
@@ -172,7 +171,7 @@ void main() {
       // A pharmacy signing in on the same browser has its own choice.
       await tester.pumpWidget(const SizedBox());
       await show(tester, AppRoutes.pharmacyDashboard);
-      expect(sidebarWidth(tester), AppTheme.sidebarWidth);
+      expect(sidebarWidth(tester), AppSidebar.expandedWidth);
     });
 
     testWidgets("the phone's drawer has no collapse button", (tester) async {

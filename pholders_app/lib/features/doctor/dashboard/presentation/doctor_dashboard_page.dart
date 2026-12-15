@@ -7,6 +7,7 @@ import 'package:redux/redux.dart';
 
 import '../../../../app/app_state.dart';
 import '../../../../core/routing/app_routes.dart';
+import '../../../../shared/widgets/dashboard_frame.dart';
 import '../../../../shared/utils/greeting.dart';
 import '../../../../shared/widgets/doctor_search_scope.dart';
 import '../../appointments/data/models/appointment.dart';
@@ -66,7 +67,6 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
   static const Color lavender = Color(0xFFE9E4FB);
   static const Color muted = Color(0xFF7C8B8D);
   static const Color faint = Color(0xFF9AA7A9);
-  static const Color orange = Color(0xFFFFA51E);
 
   static const _months = [
     'January',
@@ -275,40 +275,12 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
 
   /// Bookings waiting on the doctor, the one thing on this page that asks
   /// them to act. Opens the Appointments page, where accepting happens.
-  Widget _alertBar(int waiting) {
-    return Material(
-      color: const Color(0xFFF2EE7A),
-      child: InkWell(
+  Widget _alertBar(int waiting) => DashboardAlertBar(
+        text: waiting == 1
+            ? '1 booking is waiting for you to accept'
+            : '$waiting bookings are waiting for you to accept',
         onTap: () => context.go(AppRoutes.doctorAppointments),
-        child: Container(
-          height: 26,
-          constraints: const BoxConstraints(minWidth: 300, maxWidth: 400),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.warning_rounded, size: 18, color: orange),
-              const SizedBox(width: 12),
-              Flexible(
-                fit: FlexFit.tight,
-                child: Text(
-                  waiting == 1
-                      ? '1 booking is waiting for you to accept'
-                      : '$waiting bookings are waiting for you to accept',
-                  overflow: TextOverflow.ellipsis,
-                  style:
-                      const TextStyle(fontSize: 11, color: Color(0xFF8A7A00)),
-                ),
-              ),
-              const SizedBox(width: 8),
-              const Icon(Icons.chevron_right,
-                  size: 16, color: Color(0xFF8A7A00)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+      );
 
   // ─── Stats ─────────────────────────────────────────────────────────────────
 

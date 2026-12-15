@@ -201,7 +201,10 @@ class _PharmacyPatientsPageState extends State<PharmacyPatientsPage> {
   Widget _buildTable(_ViewModel vm) {
     final rows =
         vm.patients.where(_group.holds).where(_matches).toList();
-    final minWidth = _columns.fold<double>(0, (sum, c) => sum + c.$2 * 62) + 80;
+    // Narrower than this, the table scrolls sideways. 54 a share keeps the
+    // whole table in view on a 1440 window beside the shared sidebar (310
+    // wide since 2026-12-15).
+    final minWidth = _columns.fold<double>(0, (sum, c) => sum + c.$2 * 54) + 80;
     return ClipRRect(
       borderRadius: BorderRadius.circular(25),
       child: Container(

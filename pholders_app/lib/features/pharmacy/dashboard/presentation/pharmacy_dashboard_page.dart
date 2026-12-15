@@ -1,10 +1,11 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_redux/flutter_redux.dart';
 import 'package:go_router/go_router.dart';
 import 'package:redux/redux.dart';
 
 import '../../../../app/app_state.dart';
 import '../../../../core/routing/app_routes.dart';
+import '../../../../shared/widgets/dashboard_frame.dart';
 import '../../../../shared/utils/greeting.dart';
 import '../../dispensing_queue/data/models/claimed_prescription.dart';
 import '../../dispensing_queue/redux/dispensing_actions.dart';
@@ -87,62 +88,19 @@ class _PharmacyDashboardPageState extends State<PharmacyDashboardPage> {
         store.dispatch(const LoadPharmacyOrdersAction());
         store.dispatch(const LoadDispensingQueueAction());
       },
+      // On the doctor's frame: one pale panel on white, the cards inside.
       builder: (context, vm) => Scaffold(
-        backgroundColor: const Color(0xFFE8F8F8),
-        body: LayoutBuilder(builder: (context, constraints) {
-          const padding = EdgeInsets.symmetric(horizontal: 20, vertical: 12);
-          final top = [
-            _buildDateAndGreeting(vm),
-            const SizedBox(height: 10),
-            _buildStatsSection(vm),
-            const SizedBox(height: 10),
-          ];
-          final orders = _buildOrdersSection(context, vm);
-          final scripts = _buildIncomingPrescriptionsSection(context, vm);
-          final sideBySide = constraints.maxWidth >= _sideBySideWidth;
-          final pair = sideBySide
-              ? Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(child: orders),
-                    const SizedBox(width: 10),
-                    Expanded(child: scripts),
-                  ],
-                )
-              : null;
-
-          if (constraints.maxHeight < _minFixedHeight) {
-            return SingleChildScrollView(
-              padding: padding,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ...top,
-                  if (pair != null)
-                    SizedBox(height: 400, child: pair)
-                  else ...[
-                    SizedBox(height: 360, child: orders),
-                    const SizedBox(height: 10),
-                    SizedBox(height: 300, child: scripts),
-                  ],
-                ],
-              ),
-            );
-          }
+        backgroundColor: Colors.white,
+        body: LayoutBuilder(builder: (context, window) {
+          final compact = window.maxWidth < 860;
           return Padding(
-            padding: padding,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ...top,
-                if (pair != null)
-                  Expanded(child: pair)
-                else ...[
-                  Expanded(flex: 5, child: orders),
-                  const SizedBox(height: 10),
-                  Expanded(flex: 4, child: scripts),
-                ],
-              ],
+            padding: DashboardFrame.outerPadding(compact: compact),
+            child: DecoratedBox(
+              decoration: DashboardFrame.panelDecoration,
+              child: Padding(
+                padding: DashboardFrame.innerPadding(compact: compact),
+                child: _panelContents(context, vm, compact: compact),
+              ),
             ),
           );
         }),
@@ -150,62 +108,146 @@ class _PharmacyDashboardPageState extends State<PharmacyDashboardPage> {
     );
   }
 
+  /// [compact] scrolls the whole panel, as the doctor's does on a narrow
+  /// screen: the lists keep a usable height instead of sharing what is left.
+  Widget _panelContents(BuildContext context, _DashboardViewModel vm,
+      {required bool compact}) {
+    return LayoutBuilder(builder: (context, constraints) {
+      const padding = EdgeInsets.zero;
+      final top = [
+        _buildDateAndGreeting(vm),
+        const SizedBox(height: 16),
+        _buildStatsSection(vm),
+        const SizedBox(height: 12),
+      ];
+      final orders = _buildOrdersSection(context, vm);
+      final scripts = _buildIncomingPrescriptionsSection(context, vm);
+      final sideBySide = constraints.maxWidth >= _sideBySideWidth;
+      final pair = sideBySide
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: orders),
+                const SizedBox(width: 10),
+                Expanded(child: scripts),
+              ],
+            )
+          : null;
+
+      if (compact || constraints.maxHeight < _minFixedHeight) {
+        return SingleChildScrollView(
+          padding: padding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ...top,
+              if (pair != null)
+                SizedBox(height: 400, child: pair)
+              else ...[
+                SizedBox(height: 360, child: orders),
+                const SizedBox(height: 10),
+                SizedBox(height: 300, child: scripts),
+              ],
+            ],
+          ),
+        );
+      }
+      return Padding(
+        padding: padding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ...top,
+            if (pair != null)
+              Expanded(child: pair)
+            else ...[
+              Expanded(flex: 5, child: orders),
+              const SizedBox(height: 10),
+              Expanded(flex: 4, child: scripts),
+            ],
+          ],
+        ),
+      );
+    });
+  }
+
   // ─── Date + Greeting ─────────────────────────────────────────────────────
   Widget _buildDateAndGreeting(_DashboardViewModel vm) {
     final name = vm.userName?.trim() ?? '';
-    return Column(
+    final title = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Text(
-              longDate(widget.today ?? DateTime.now()),
-              style: const TextStyle(
-                fontSize: 11,
-                color: _textMuted,
-                fontFamily: 'Sora',
-              ),
-            ),
-            const SizedBox(width: 6),
-            InkWell(
-              key: const ValueKey('dashboard-refresh'),
-              onTap: vm.loading ? null : vm.onRefresh,
-              customBorder: const CircleBorder(),
-              child: Padding(
-                padding: const EdgeInsets.all(2),
-                child: vm.loading
-                    ? const SizedBox(
-                        width: 12,
-                        height: 12,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 1.5, color: _textMuted),
-                      )
-                    : const Icon(Icons.refresh, size: 14, color: _textMuted),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
+        Text(longDate(widget.today ?? DateTime.now()),
+            style: DashboardFrame.dateStyle),
+        const SizedBox(height: 6),
         Text(
           '${timeOfDayGreeting()} ${name.isEmpty ? 'there' : name}',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.w700,
-            color: _textDark,
-            fontFamily: 'Sora',
-          ),
+          style: DashboardFrame.greetingStyle,
         ),
         if (vm.error != null) ...[
           const SizedBox(height: 6),
           Text(
             vm.error!,
             key: const ValueKey('dashboard-error'),
-            style: const TextStyle(fontSize: 11, color: Color(0xFFDC2626)),
+            style: const TextStyle(fontSize: 12, color: Color(0xFFDC2626)),
           ),
         ],
       ],
+    );
+
+    // New orders are what waits on the pharmacy, as bookings wait on the
+    // doctor: the bar opens Orders, where they are accepted.
+    final waiting = vm.ordersLoaded ? vm.newOrders : 0;
+    final actions = Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        if (waiting > 0)
+          DashboardAlertBar(
+            key: const ValueKey('dashboard-alert'),
+            text: waiting == 1
+                ? '1 new order is waiting for you to accept'
+                : '$waiting new orders are waiting for you to accept',
+            onTap: () => context.go(AppRoutes.pharmacyOrders),
+          )
+        else
+          const SizedBox(height: 26),
+        const SizedBox(height: 4),
+        IconButton(
+          key: const ValueKey('dashboard-refresh'),
+          tooltip: 'Refresh dashboard',
+          onPressed: vm.loading ? null : vm.onRefresh,
+          icon: vm.loading
+              ? const SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2, color: Colors.black54),
+                )
+              : const Icon(Icons.refresh_rounded,
+                  size: 26, color: Colors.black),
+        ),
+      ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 560) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              title,
+              const SizedBox(height: 10),
+              Align(alignment: Alignment.centerRight, child: actions),
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [Expanded(child: title), actions],
+        );
+      },
     );
   }
 
@@ -1026,11 +1068,27 @@ class _DashboardViewModel {
 // ─── Formatting ─────────────────────────────────────────────────────────────
 
 const _weekdays = [
-  'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
 ];
 const _months = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
 
 String _ordinal(int day) {

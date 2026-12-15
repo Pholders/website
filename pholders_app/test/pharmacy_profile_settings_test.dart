@@ -23,6 +23,9 @@ class _FakeRepo implements PharmacyProfileRepository {
   LocationOutcome location = const LocationOutcome();
 
   @override
+  final ValueNotifier<PharmacyProfile?> current = ValueNotifier(null);
+
+  @override
   Future<PharmacyProfile> fetch() async => PharmacyProfile({...record});
 
   @override

@@ -342,8 +342,11 @@ class _OrdersPageState extends State<OrdersPage> {
     final step = _step;
     final orders = vm.orders.where(step.holds).where(_matches).toList();
     final columns = _columnsFor(step.id);
+    // Narrower than this, the table scrolls sideways. 54 a share keeps the
+    // whole table, Action buttons included, in view on a 1440 window beside
+    // the shared sidebar (310 wide since 2026-12-15).
     final minWidth =
-        columns.fold<double>(0, (sum, c) => sum + c.flex * 62) + 40;
+        columns.fold<double>(0, (sum, c) => sum + c.flex * 54) + 40;
     return ClipRRect(
       borderRadius: BorderRadius.circular(25),
       child: Container(
