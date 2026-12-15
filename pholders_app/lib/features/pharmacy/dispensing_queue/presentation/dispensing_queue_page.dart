@@ -12,6 +12,7 @@ import '../../orders/data/models/pharmacy_order.dart';
 import '../data/models/claimed_prescription.dart';
 import '../redux/dispensing_actions.dart';
 import '../../../../shared/widgets/dashboard_frame.dart';
+import '../../../../shared/widgets/script_number_text.dart';
 import '../../../../shared/widgets/logo_loader.dart';
 import '../../../../shared/widgets/page_search_field.dart';
 
@@ -322,9 +323,8 @@ class _DispensingQueuePageState extends State<DispensingQueuePage> {
                   overflow: TextOverflow.ellipsis)),
           Expanded(
               flex: 3,
-              child: Text(item.number,
-                  style: const TextStyle(fontSize: 12, color: _textMuted),
-                  overflow: TextOverflow.ellipsis)),
+              child: ScriptNumberText(item.number,
+                  style: const TextStyle(fontSize: 12, color: _textMuted))),
           Expanded(
               flex: 2,
               child: Text(item.claimedTime,

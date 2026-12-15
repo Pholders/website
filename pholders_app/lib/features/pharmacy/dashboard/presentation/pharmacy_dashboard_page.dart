@@ -6,6 +6,7 @@ import 'package:redux/redux.dart';
 import '../../../../app/app_state.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../shared/widgets/dashboard_frame.dart';
+import '../../../../shared/widgets/script_number_text.dart';
 import '../../../../shared/utils/greeting.dart';
 import '../../dispensing_queue/data/models/claimed_prescription.dart';
 import '../../dispensing_queue/redux/dispensing_actions.dart';
@@ -1074,13 +1075,3 @@ String fullDate(DateTime day) => '${shortDate(day)} ${day.year}';
 /// "08:20".
 String clockTime(DateTime at) =>
     '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
-
-/// A script number short enough to read in a list: "RX-…77E77B00" for the
-/// long generated ones, whose end is the part that tells them apart. Short
-/// numbers are shown whole.
-String shortScriptNumber(String number) {
-  if (number.length <= 14) return number;
-  final dash = number.indexOf('-');
-  final prefix = dash > 0 && dash <= 4 ? number.substring(0, dash + 1) : '';
-  return '$prefix…${number.substring(number.length - 8)}';
-}

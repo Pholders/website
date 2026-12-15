@@ -10,6 +10,8 @@ import '../../../../core/realtime/realtime_gateway.dart';
 import '../../../../shared/utils/dialogs.dart';
 import '../../../../shared/utils/responsive_helper.dart';
 import '../../../../shared/widgets/app_feedback.dart';
+import '../../../../shared/widgets/dashboard_frame.dart';
+import '../data/models/pharmacy_order.dart';
 import '../data/order_workflow_api.dart';
 import '../../../../shared/widgets/logo_loader.dart';
 
@@ -161,9 +163,13 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       actions.add(
         Padding(
           padding: const EdgeInsets.only(right: 8, bottom: 8),
-          child: FilledButton.tonal(
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: _teal,
+              shape: const StadiumBorder(),
+            ),
             onPressed: _acting ? null : () => _transition(status),
-            child: Text(_label(status)),
+            child: Text(_actionLabel(status)),
           ),
         ),
       );
@@ -173,6 +179,11 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
         Padding(
           padding: const EdgeInsets.only(right: 8, bottom: 8),
           child: OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: const Color(0xFFDC2626),
+              side: const BorderSide(color: Color(0xFFF5B5B5)),
+              shape: const StadiumBorder(),
+            ),
             onPressed: _acting ? null : () => _transition('rejected'),
             child: const Text('Reject'),
           ),
@@ -734,46 +745,18 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Placed on: ${_value(_order, [
+                'Placed on: ${_placedOn(_value(_order, [
                       'created_at',
                       'createdAt',
                       'created_on'
-                    ], fallback: 'Not provided')}',
+                    ], fallback: 'Not provided'))}',
                 style: TextStyle(fontSize: 12, color: _textMuted),
               ),
               const SizedBox(height: 10),
-              // Current status
-              Row(
-                children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF003BFC),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Color(0xFFF9D358),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(_label(_status),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
-                            )),
-                      ],
-                    ),
-                  ),
-                ],
+              // Current status, named and coloured as the list names it.
+              StatusChip.coloured(
+                label: PharmacyOrder.statusFrom(_status).label,
+                colour: orderStatusColour(PharmacyOrder.statusFrom(_status)),
               ),
             ],
           ),
@@ -860,7 +843,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                     SizedBox(width: 24),
                     const Expanded(
                       flex: 3,
-                      child: const Text('Order ID',
+                      child: const Text('Medicine',
                           style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
@@ -1142,3 +1125,45 @@ String _inventoryItemId(OrderJson candidate) => _value(
       ['inventory_item_id', 'inventoryItemId', 'id'],
       fallback: _value(_asMap(candidate['inventory_item']), ['id']),
     );
+
+/// What the button for moving an order on to [status] says: what the
+/// pharmacist does, in the list's words, not the status it lands in.
+String _actionLabel(String status) => switch (status) {
+      'accepted' => 'Accept',
+      'preparing' => 'Start preparing',
+      'ready' => 'Mark ready',
+      'picked_up' => 'Collected',
+      'cancelled' => 'Cancel order',
+      _ => _label(status),
+    };
+
+const _months = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/// "15 Dec 2026 · 12:00" from the server's timestamp, in local time; anything
+/// that is not a timestamp is shown as it came.
+String _placedOn(String raw) {
+  final at = DateTime.tryParse(raw)?.toLocal();
+  if (at == null) return raw;
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${at.day} ${_months[at.month - 1]} ${at.year} · '
+      '${two(at.hour)}:${two(at.minute)}';
+}
+
+/// An order status's colour, shared by the list and the order's own page.
+Color orderStatusColour(OrderStatus status) => switch (status) {
+      OrderStatus.pending => const Color(0xFFFBBF24),
+      OrderStatus.ready => const Color(0xFF34D399),
+      OrderStatus.awaitingClaim ||
+      OrderStatus.claimApproved =>
+        const Color(0xFF8B5CF6),
+      OrderStatus.claimRejected ||
+      OrderStatus.cancelled ||
+      OrderStatus.rejected =>
+        const Color(0xFFDC2626),
+      OrderStatus.preparing => const Color(0xFFF97316),
+      OrderStatus.pickedUp => const Color(0xFF9CA3AF),
+      _ => const Color(0xFF3B82F6),
+    };

@@ -153,21 +153,18 @@ class _ShellLayoutState extends State<ShellLayout> {
         : scoped;
   }
 
-  /// The pharmacy's list pages, which sit on the doctor's rounded panel. The
-  /// dashboard draws its own; settings and the detail pages keep their forms.
-  static const Set<String> _panelledPharmacyPages = {
-    AppRoutes.pharmacyOrders,
-    AppRoutes.pharmacyPrescriptions,
-    AppRoutes.pharmacyInventory,
-    AppRoutes.pharmacyDispensingQueue,
-    AppRoutes.pharmacyPatients,
-    AppRoutes.pharmacyReports,
-    AppRoutes.pharmacyBilling,
-  };
+  /// Whether this pharmacy page sits on the doctor's rounded panel: all of
+  /// them but the dashboard, which draws its own, and settings, whose menu
+  /// and forms run the full height.
+  bool get _panelled {
+    final at = _location ?? '';
+    return at.startsWith('/pharmacy/') &&
+        at != AppRoutes.pharmacyDashboard &&
+        !at.startsWith(AppRoutes.pharmacySettings);
+  }
 
   Widget _framed(BuildContext context, {required bool compact}) {
-    if (widget.role != AppConstants.rolePharmacy ||
-        !_panelledPharmacyPages.contains(_location)) {
+    if (widget.role != AppConstants.rolePharmacy || !_panelled) {
       return widget.child;
     }
     return Padding(

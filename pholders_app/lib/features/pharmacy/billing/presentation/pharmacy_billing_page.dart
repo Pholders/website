@@ -8,6 +8,7 @@ import 'package:redux/redux.dart';
 import '../../../../app/app_state.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../shared/widgets/dashboard_frame.dart';
+import '../../../../shared/widgets/script_number_text.dart';
 import '../../../../shared/widgets/logo_loader.dart';
 import '../../../../shared/widgets/page_search_field.dart';
 import '../../../../shared/widgets/progress_track.dart';
@@ -262,7 +263,7 @@ class _PharmacyBillingPageState extends State<PharmacyBillingPage> {
     final order = _Col('Order', 2,
         (o) => o.prescriptionNumber == null
             ? o.reference
-            : '${o.reference} · ${o.prescriptionNumber}');
+            : '${o.reference}\n${shortScriptNumber(o.prescriptionNumber!)}');
     final payment = _Col('Payment', 2, (o) => o.paymentLabel);
     final total = _Col('Total', 2, (o) => o.totalLabel == '—'
         ? 'Not quoted yet'

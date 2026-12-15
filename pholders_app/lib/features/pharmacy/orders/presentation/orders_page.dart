@@ -11,7 +11,9 @@ import '../redux/orders_actions.dart';
 import 'order_actions.dart';
 import 'order_detail_page.dart';
 import '../../../../core/routing/app_routes.dart';
+import '../../../../shared/utils/responsive_helper.dart';
 import '../../../../shared/widgets/dashboard_frame.dart';
+import '../../../../shared/widgets/script_number_text.dart';
 import '../../../../shared/widgets/detail_header.dart';
 import '../../../../shared/widgets/logo_loader.dart';
 import '../../../../shared/widgets/page_search_field.dart';
@@ -215,6 +217,9 @@ class _OrdersPageState extends State<OrdersPage> {
       return DetailHeader(
         title: name ?? _openName ?? '',
         titleKey: const ValueKey('order-title'),
+        titleStyle: ResponsiveHelper.isMobile(context)
+            ? DashboardFrame.pageTitleStyle.copyWith(fontSize: 22)
+            : DashboardFrame.pageTitleStyle,
         onBack: () => context.go(AppRoutes.pharmacyOrders),
       );
     }
@@ -510,7 +515,12 @@ class _OrdersPageState extends State<OrdersPage> {
     final patient = _Col('Patient', 3,
         (o, _) => _text(o.patientName ?? 'Unknown patient', dark: true));
     final script = _Col(
-        'Script', 3, (o, _) => _text(o.prescriptionNumber ?? 'No script number'));
+        'Script',
+        3,
+        (o, _) => o.prescriptionNumber == null
+            ? _text('No script number')
+            : ScriptNumberText(o.prescriptionNumber!,
+                style: const TextStyle(fontSize: 13, color: _textMuted)));
     final placed = _Col('Placed', 2, (o, _) => _text(_when(o.createdAt)));
     final status = _Col('Status', 2,
         (o, _) => _StatusDot(color: _statusColour(o.status), label: o.status.label));
@@ -572,22 +582,7 @@ class _OrdersPageState extends State<OrdersPage> {
         '${local.minute.toString().padLeft(2, '0')}';
   }
 
-  Color _statusColour(OrderStatus status) {
-    if (status == OrderStatus.pending) return _pendingOrange;
-    if (status == OrderStatus.ready) return _readyGreen;
-    if (status == OrderStatus.awaitingClaim ||
-        status == OrderStatus.claimApproved) {
-      return _claimPurple;
-    }
-    if (status == OrderStatus.claimRejected ||
-        status == OrderStatus.cancelled ||
-        status == OrderStatus.rejected) {
-      return _stoppedRed;
-    }
-    if (status == OrderStatus.preparing) return _preparingOrange;
-    if (status.isTerminal) return _doneGrey;
-    return _processingBlue;
-  }
+  Color _statusColour(OrderStatus status) => orderStatusColour(status);
 }
 
 /// One column of the table: its heading, its share of the width, and what

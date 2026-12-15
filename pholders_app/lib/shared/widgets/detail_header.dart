@@ -9,6 +9,7 @@ class DetailHeader extends StatelessWidget {
     required this.onBack,
     this.titleKey,
     this.actions,
+    this.titleStyle,
   });
 
   /// The patient's name, or empty while it is still loading.
@@ -18,6 +19,9 @@ class DetailHeader extends StatelessWidget {
 
   /// The buttons at the right. Left out, share, print and call.
   final List<Widget>? actions;
+
+  /// The name's style; left out, the bold heading the doctor's pages use.
+  final TextStyle? titleStyle;
 
   static const Color _teal = Color(0xFF309CA3);
   static const Color _bgLight = Color(0x33309CA3);
@@ -49,11 +53,12 @@ class DetailHeader extends StatelessWidget {
             key: titleKey,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.w700,
-              color: _textDark,
-            ),
+            style: titleStyle ??
+                const TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w700,
+                  color: _textDark,
+                ),
           ),
         ),
         for (final action in actions ??

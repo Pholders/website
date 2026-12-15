@@ -13,7 +13,9 @@ import '../../orders/redux/orders_actions.dart';
 import '../data/pharmacy_script.dart';
 import 'pharmacy_prescription_detail_page.dart';
 import 'script_widgets.dart';
+import '../../../../shared/utils/responsive_helper.dart';
 import '../../../../shared/widgets/dashboard_frame.dart';
+import '../../../../shared/widgets/script_number_text.dart';
 import '../../../../shared/widgets/detail_header.dart';
 import '../../../../shared/widgets/logo_loader.dart';
 import '../../../../shared/widgets/page_search_field.dart';
@@ -143,6 +145,9 @@ class _PharmacyPrescriptionsPageState extends State<PharmacyPrescriptionsPage> {
       return DetailHeader(
         title: name,
         titleKey: const ValueKey('script-title'),
+        titleStyle: ResponsiveHelper.isMobile(context)
+            ? DashboardFrame.pageTitleStyle.copyWith(fontSize: 22)
+            : DashboardFrame.pageTitleStyle,
         onBack: () => context.go(AppRoutes.pharmacyPrescriptions),
       );
     }
@@ -502,7 +507,7 @@ abstract final class _Cells {
       );
 
   static Widget reference(BuildContext context, PharmacyScript row) =>
-      _text(row.script.number);
+      ScriptNumberText(row.script.number, style: _muted);
 
   static Widget medication(BuildContext context, PharmacyScript row) =>
       _text(row.script.medicineSummary, style: _dark);

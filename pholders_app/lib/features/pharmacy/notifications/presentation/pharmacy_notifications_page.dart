@@ -12,6 +12,7 @@ import '../../../doctor/notifications/data/doctor_notifications_repository.dart'
 import '../data/pharmacy_notifications_repository.dart';
 import '../../../../shared/widgets/logo_loader.dart';
 import '../../../../shared/widgets/page_search_field.dart';
+import '../../../../shared/widgets/dashboard_frame.dart';
 
 /// The pharmacy's notifications, from /users/pharmacy/notifications: orders
 /// to review and cancelled ones, prescriptions patients ask it to dispense,
@@ -167,172 +168,156 @@ class _PharmacyNotificationsPageState extends State<PharmacyNotificationsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: DashboardFrame.panel,
       body: SafeArea(
-        child: Stack(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // ── Scrollable content ────────────────────────────────────────
-            SingleChildScrollView(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 220), // Space for fixed header
-                    
-                    // ── Notifications List ───────────────────────────────────────
-                    if (_loading)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 40),
-                        child: Center(child: LogoLoader()),
-                      )
-                    else if (_error != null)
-                      _buildError()
-                    else if (filteredNotifications.isEmpty)
-                      _buildEmptyState()
-                    else
-                      Column(
-                        children: List.generate(
-                          filteredNotifications.length,
-                          (index) => Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: _buildNotificationCard(
-                              filteredNotifications[index],
+            // ── Header, above the list ───────────────────────────────────
+            Container(
+              color: DashboardFrame.panel,
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFD1F5F5)),
+                        ),
+                        child: const Icon(
+                          Icons.notifications_rounded,
+                          color: Color(0xFF309CA3),
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(100),
+                          border: Border.all(color: Colors.black.withValues(alpha: 0.08)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFF309CA3),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              '$_unread unread',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF1F2937),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Spacer(),
+                      if (notifications.any((n) => !n.isRead))
+                        GestureDetector(
+                          onTap: _markAllAsRead,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: const Color(0xFFD1F5F5)),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.done_all_rounded, color: Color(0xFF309CA3), size: 16),
+                                SizedBox(width: 8),
+                                Text(
+                                  'Mark all read',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Color(0xFF309CA3),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Notifications',
+                    style: DashboardFrame.pageTitleStyle,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${filteredNotifications.length} notification${filteredNotifications.length == 1 ? '' : 's'}',
+                    style: DashboardFrame.pageSubtitleStyle,
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(child: _buildFilterChips()),
+                      const SizedBox(width: 12),
+                      PageSearchField(
+                        key: const ValueKey('notifications-search'),
+                        hint: 'Search notifications',
+                        width: MediaQuery.sizeOf(context).width < 700
+                            ? 170
+                            : 260,
+                        onChanged: (q) => setState(() => _query = q),
                       ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
               ),
             ),
-
-            // ── Fixed Header ──────────────────────────────────────────────
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: Container(
-                decoration: const BoxDecoration(
-                  color: Color(0xFFE8F8F8),
-                  border: Border(
-                    bottom: BorderSide(color: Color(0xFFD1F5F5)),
-                  ),
-                ),
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: const Color(0xFFD1F5F5)),
-                          ),
-                          child: const Icon(
-                            Icons.notifications_rounded,
-                            color: Color(0xFF309CA3),
-                            size: 20,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(100),
-                            border: Border.all(color: Colors.black.withValues(alpha: 0.08)),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 8,
-                                height: 8,
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFF309CA3),
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                '$_unread unread',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Color(0xFF1F2937),
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Spacer(),
-                        if (notifications.any((n) => !n.isRead))
-                          GestureDetector(
-                            onTap: _markAllAsRead,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: const Color(0xFFD1F5F5)),
-                              ),
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.done_all_rounded, color: Color(0xFF309CA3), size: 16),
-                                  SizedBox(width: 8),
-                                  Text(
-                                    'Mark all read',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: Color(0xFF309CA3),
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
+            // ── The notifications, scrolling under it ────────────────────
+            Expanded(
+              child: SingleChildScrollView(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // ── Notifications List ───────────────────────────────────────
+                      if (_loading)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 40),
+                          child: Center(child: LogoLoader()),
+                        )
+                      else if (_error != null)
+                        _buildError()
+                      else if (filteredNotifications.isEmpty)
+                        _buildEmptyState()
+                      else
+                        Column(
+                          children: List.generate(
+                            filteredNotifications.length,
+                            (index) => Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: _buildNotificationCard(
+                                filteredNotifications[index],
                               ),
                             ),
                           ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Notifications',
-                      style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFF1F2937),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${filteredNotifications.length} notification${filteredNotifications.length == 1 ? '' : 's'}',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: const Color(0xFF6B7280),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(child: _buildFilterChips()),
-                        const SizedBox(width: 12),
-                        PageSearchField(
-                          key: const ValueKey('notifications-search'),
-                          hint: 'Search notifications',
-                          width: MediaQuery.sizeOf(context).width < 700
-                              ? 170
-                              : 260,
-                          onChanged: (q) => setState(() => _query = q),
                         ),
-                      ],
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
