@@ -35,23 +35,50 @@ class SignupCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-          compact ? 20 : 30, compact ? 22 : 26, compact ? 20 : 30, 24),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.97),
-        borderRadius: BorderRadius.circular(compact ? 24 : 30),
-        boxShadow: [
-          BoxShadow(
-            color: SignupColors.deep.withValues(alpha: 0.18),
-            blurRadius: 50,
-            offset: const Offset(0, 24),
-          ),
-        ],
+    final padding = EdgeInsets.fromLTRB(
+        compact ? 20 : 30, compact ? 22 : 26, compact ? 20 : 30, 24);
+    final decoration = BoxDecoration(
+      color: Colors.white.withValues(alpha: 0.97),
+      borderRadius: BorderRadius.circular(compact ? 24 : 30),
+      boxShadow: [
+        BoxShadow(
+          color: SignupColors.deep.withValues(alpha: 0.18),
+          blurRadius: 50,
+          offset: const Offset(0, 24),
+        ),
+      ],
+    );
+    if (!SignupCardScrolls.of(context)) {
+      return Container(padding: padding, decoration: decoration, child: child);
+    }
+    // No taller than the room it is given; what does not fit scrolls
+    // inside the card, which stays where it is.
+    return LayoutBuilder(
+      builder: (context, box) => Container(
+        constraints: BoxConstraints(maxHeight: box.maxHeight),
+        decoration: decoration,
+        clipBehavior: Clip.antiAlias,
+        child: SingleChildScrollView(
+          key: const ValueKey('signup-card-scroll'),
+          padding: padding,
+          child: child,
+        ),
       ),
-      child: child,
     );
   }
+}
+
+/// Set by a page that holds the sign-up steps in a fixed space, as phones
+/// do: each step's [SignupCard] then keeps to that space, and its contents
+/// scroll inside it rather than the page.
+class SignupCardScrolls extends InheritedWidget {
+  const SignupCardScrolls({super.key, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<SignupCardScrolls>() != null;
+
+  @override
+  bool updateShouldNotify(SignupCardScrolls oldWidget) => false;
 }
 
 /// "Step 1 of 2 · Your details" over a bar in as many parts as there are

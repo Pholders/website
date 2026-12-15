@@ -17,6 +17,14 @@ class AppTheme {
   /// Viewport width at or above which the full desktop sidebar is shown.
   static const double desktopBreakpoint = 1024.0;
 
+  /// Whether the public pages lay out for a phone or tablet: narrower than
+  /// [tabletBreakpoint], or a large tablet held upright (an iPad Pro 13" is
+  /// 1032 x 1376), which is wide enough for the desktop bar but too narrow
+  /// and tall for the desktop hero.
+  static bool isTouchLayout(Size size) =>
+      size.width < tabletBreakpoint ||
+      (size.height > size.width && size.width < 1280);
+
   /// Maximum content width on very wide screens (≥ 1440px).
   static const double maxContentWidth = 1440.0;
 

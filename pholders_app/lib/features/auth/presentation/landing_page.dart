@@ -11,6 +11,7 @@ import '../../../shared/widgets/hide_on_scroll_header.dart';
 import '../../../shared/widgets/public_hero_header.dart';
 import '../../../shared/widgets/public_navbar.dart';
 import 'widgets/login_panel.dart';
+import 'widgets/signup_kit.dart';
 import 'widgets/signup_panel.dart';
 
 /// What the teal circle holds.
@@ -197,6 +198,17 @@ class _DesktopHero extends StatelessWidget {
   /// The forms are not scaled, so their circle never shrinks below this.
   static const double _formMinDiameter = 640;
 
+  // Tablet Landing, as fractions of the circle's diameter: the doctors are
+  // 0.6 wide (the picture is 589 tall for 487 wide) and their heads rise
+  // 0.08 above the circle, with Get Started a little under their feet.
+  static const double _tabletDoctorsWidth = 0.6;
+  static const double _doctorsAspect = 589 / 487;
+  static const double _tabletHeadsAbove = 0.08;
+  static const double _tabletButtonBelowFeet = 0.045;
+
+  /// Around the tablet circle, top and bottom, at the least.
+  static const double _tabletMargin = 24;
+
   @override
   Widget build(BuildContext context) {
     final s = math
@@ -206,111 +218,204 @@ class _DesktopHero extends StatelessWidget {
         )
         .clamp(0.6, 1.25)
         .toDouble();
+    final width = screenSize.width;
+    final isTablet = AppTheme.isTouchLayout(screenSize);
+
+    // On a tablet the desktop scale leaves the type small, so Landing sets
+    // the headline larger; the forms keep the desktop scale for room.
+    final landingHeaderScale = isTablet
+        ? math
+            .max(
+              s,
+              math.min(width / 900, (screenSize.height - 120) / 1100),
+            )
+            .clamp(0.7, 0.95)
+            .toDouble()
+        : s;
+
     // The forms are held to the window exactly; Landing may run taller only
     // on a window too short for the smallest scale.
     final heroHeight = panel.isForm
         ? screenSize.height - 120
         : math.max(screenSize.height - 120, _frameHeight * s);
-    final headerBlock =
-        (_headerTop + PublicHeroHeader.designHeight + _headerGap) * s;
-    final circleArea = heroHeight - headerBlock;
 
-    final width = screenSize.width;
-    final landingDiameter = _circleDiameter * s;
     final formDiameter = math.min(
       math.max(_circleDiameter * s, _formMinDiameter),
       width - 32,
     );
 
-    return Column(
-      children: [
-        SizedBox(height: _headerTop * s),
-        PublicHeroHeader(scale: s),
-        SizedBox(height: _headerGap * s),
-        // Fills to the bottom of the window, so the circle is cut by it.
-        SizedBox(
-          height: circleArea,
-          child: SizedBox(
-            width: width,
+    return AnimatedBuilder(
+      animation: swap,
+      builder: (context, _) {
+        final t = Curves.easeInOutCubic.transform(swap.value);
+        final headerScale = lerpDouble(landingHeaderScale, s, t)!;
+        return SizedBox(
+          height: heroHeight,
+          child: Column(
+            children: [
+              SizedBox(height: _headerTop * headerScale),
+              PublicHeroHeader(scale: headerScale),
+              SizedBox(height: _headerGap * headerScale),
+              // Fills to the bottom of the window, so the circle is cut by
+              // it. Measured, as a tablet may wrap the headline.
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, box) =>
+                      _circleArea(width, box.maxHeight, t, s, formDiameter),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  /// The circle and what it holds, in [width] x [height] under the headline,
+  /// [t] of the way from Landing to a form.
+  Widget _circleArea(
+    double width,
+    double height,
+    double t,
+    double s,
+    double formDiameter,
+  ) {
+    final isTablet = AppTheme.isTouchLayout(screenSize);
+
+    // Landing's circle: on desktop cut by the bottom of the window, as in
+    // the designs; on a tablet whole, in the middle of the room left under
+    // the headline, with the doctors in it and Get Started under them.
+    final double landingDiameter;
+    final double landingCircleTop;
+    if (isTablet) {
+      landingDiameter = math.max(
+        300.0,
+        math.min(
+          math.min(width * 0.78, 760.0),
+          (height - _tabletMargin * 2) / (1 + _tabletHeadsAbove),
+        ),
+      );
+      final top = math.max(
+        _tabletMargin,
+        (height - landingDiameter * (1 + _tabletHeadsAbove)) / 2,
+      );
+      landingCircleTop = top + landingDiameter * _tabletHeadsAbove;
+    } else {
+      landingDiameter = _circleDiameter * s;
+      landingCircleTop = _landingCircleTop * s;
+    }
+
+    final diameter = lerpDouble(landingDiameter, formDiameter, t)!;
+    final circleTop = lerpDouble(landingCircleTop, _formCircleTop * s, t)!;
+
+    final landing = isTablet
+        ? _tabletLanding(width, height, landingDiameter, landingCircleTop)
+        : SizedBox(
+            key: const ValueKey(LandingPanel.landing),
+            width: _circleDiameter * s,
+            height: height,
             child: Stack(
-              alignment: Alignment.topCenter,
               children: [
-                // The circle glides between its Landing and form positions.
-                AnimatedBuilder(
-                  animation: swap,
-                  builder: (context, child) {
-                    final t = Curves.easeInOutCubic.transform(swap.value);
-                    final diameter =
-                        lerpDouble(landingDiameter, formDiameter, t)!;
-                    return Positioned(
-                      top:
-                          lerpDouble(_landingCircleTop, _formCircleTop, t)! * s,
-                      left: (width - diameter) / 2,
-                      width: diameter,
-                      height: diameter,
-                      child: child!,
-                    );
-                  },
-                  child: const DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: AppTheme.landingTeal,
-                      shape: BoxShape.circle,
-                    ),
+                // Doctors, with Get Started across their legs.
+                Positioned(
+                  top: 0,
+                  left: (_circleDiameter - _doctorsWidth) / 2 * s,
+                  width: _doctorsWidth * s,
+                  child: Image.asset(
+                    'assets/doctors.png',
+                    fit: BoxFit.fitWidth,
                   ),
                 ),
-                AnimatedSwitcher(
-                  duration: _swapDuration,
-                  transitionBuilder: _swapTransition,
-                  layoutBuilder: _swapLayout,
-                  child: switch (panel) {
-                    LandingPanel.landing => SizedBox(
-                        key: const ValueKey(LandingPanel.landing),
-                        width: _circleDiameter * s,
-                        height: circleArea,
-                        child: Stack(
-                          children: [
-                            // Doctors, with Get Started across their legs.
-                            Positioned(
-                              top: 0,
-                              left: (_circleDiameter - _doctorsWidth) / 2 * s,
-                              width: _doctorsWidth * s,
-                              child: Image.asset(
-                                'assets/doctors.png',
-                                fit: BoxFit.fitWidth,
-                              ),
-                            ),
-                            Positioned(
-                              top: _buttonTop * s,
-                              left: 0,
-                              right: 0,
-                              child: Center(
-                                child: _GetStartedButton(scale: s),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    LandingPanel.login => _formInCircle(
-                        LandingPanel.login,
-                        const LoginPanel(fieldWidth: 350),
-                        diameter: formDiameter,
-                        height: circleArea,
-                        scale: s,
-                      ),
-                    LandingPanel.signup => _formInCircle(
-                        LandingPanel.signup,
-                        const SignupPanel(),
-                        diameter: formDiameter,
-                        height: circleArea,
-                        scale: s,
-                      ),
-                  },
+                Positioned(
+                  top: _buttonTop * s,
+                  left: 0,
+                  right: 0,
+                  child: Center(
+                    child: _GetStartedButton(scale: s),
+                  ),
                 ),
               ],
             ),
+          );
+
+    return SizedBox(
+      width: width,
+      child: Stack(
+        alignment: Alignment.topCenter,
+        children: [
+          // The circle glides between its Landing and form positions.
+          Positioned(
+            top: circleTop,
+            left: (width - diameter) / 2,
+            width: diameter,
+            height: diameter,
+            child: const DecoratedBox(
+              decoration: BoxDecoration(
+                color: AppTheme.landingTeal,
+                shape: BoxShape.circle,
+              ),
+            ),
           ),
-        ),
-      ],
+          AnimatedSwitcher(
+            duration: _swapDuration,
+            transitionBuilder: _swapTransition,
+            layoutBuilder: _swapLayout,
+            child: switch (panel) {
+              LandingPanel.landing => landing,
+              LandingPanel.login => _formInCircle(
+                  LandingPanel.login,
+                  const LoginPanel(fieldWidth: 350),
+                  diameter: formDiameter,
+                  height: height,
+                  scale: s,
+                ),
+              LandingPanel.signup => _formInCircle(
+                  LandingPanel.signup,
+                  const SignupPanel(),
+                  diameter: formDiameter,
+                  height: height,
+                  scale: s,
+                ),
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Landing on a tablet, [width] x [height]: the doctors standing in the
+  /// circle of [diameter] whose top is [circleTop], Get Started under them.
+  static Widget _tabletLanding(
+    double width,
+    double height,
+    double diameter,
+    double circleTop,
+  ) {
+    final doctorsWidth = diameter * _tabletDoctorsWidth;
+    final doctorsTop = circleTop - diameter * _tabletHeadsAbove;
+    final feet = doctorsTop + doctorsWidth * _doctorsAspect;
+    // No wider than 0.8 of the circle, where it crosses it.
+    final buttonScale = (diameter * 0.8 / _GetStartedButton.width).clamp(0.6, 1.0);
+    return SizedBox(
+      key: const ValueKey(LandingPanel.landing),
+      width: width,
+      height: height,
+      child: Stack(
+        children: [
+          Positioned(
+            top: doctorsTop,
+            left: (width - doctorsWidth) / 2,
+            width: doctorsWidth,
+            child: Image.asset('assets/doctors.png', fit: BoxFit.fitWidth),
+          ),
+          Positioned(
+            top: feet + diameter * _tabletButtonBelowFeet,
+            left: 0,
+            right: 0,
+            child: Center(child: _GetStartedButton(scale: buttonScale)),
+          ),
+        ],
+      ),
     );
   }
 
@@ -354,62 +459,124 @@ class _MobileContent extends StatelessWidget {
       child: switch (panel) {
         LandingPanel.landing =>
           const _MobileHero(key: ValueKey(LandingPanel.landing)),
-        LandingPanel.login => const _MobileCard(
+        LandingPanel.login => const _MobileFormDome(
             key: ValueKey(LandingPanel.login),
-            child: LoginPanel(fieldWidth: double.infinity),
+            fit: true,
+            child: LoginPanel(fieldWidth: double.infinity, compact: true),
           ),
-        LandingPanel.signup => const _MobileCard(
+        LandingPanel.signup => const _MobileFormDome(
             key: ValueKey(LandingPanel.signup),
-            child: SignupPanel(compact: true),
+            fit: false,
+            child: SignupCardScrolls(child: SignupPanel(compact: true)),
           ),
       },
     );
   }
 }
 
-class _MobileCard extends StatelessWidget {
-  const _MobileCard({super.key, required this.child});
+/// A form as the desktop shows it, on a phone: the headline at the top, and
+/// below it the teal circle, so wide that it rises as a dome, running down to
+/// the bottom of the window with the form in it.
+class _MobileFormDome extends StatelessWidget {
+  const _MobileFormDome({super.key, required this.child, required this.fit});
   final Widget child;
+
+  /// Login: shrunk, if need be, so all of it fits in the window. Signup is
+  /// too long to shrink to a size that can still be read: its card keeps
+  /// the room the dome has and scrolls inside ([SignupCardScrolls]).
+  final bool fit;
+
+  /// The circle's diameter, as a multiple of the window's width: wide
+  /// enough that its crown is nearly flat where the fields are.
+  static const double _diameterToWidth = 2.3;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-        decoration: BoxDecoration(
-          color: AppTheme.landingTeal,
-          borderRadius: BorderRadius.circular(32),
+    final window = MediaQuery.sizeOf(context);
+    final dome = ClipPath(
+      clipper: _DomeClipper(window.width * _diameterToWidth / 2),
+      child: ColoredBox(
+        color: AppTheme.landingTeal,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(28, 28, 28, 24),
+          child: fit
+              ? LayoutBuilder(
+                  builder: (context, box) => FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.topCenter,
+                    child: SizedBox(width: box.maxWidth, child: child),
+                  ),
+                )
+              : child,
         ),
-        child: child,
+      ),
+    );
+
+    final headline = [
+      const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 24),
+        child: _MobileHeadline(withSummary: false),
+      ),
+      const SizedBox(height: 20),
+    ];
+    return SizedBox(
+      // Below the navbar's 120px spacer, down to the bottom of the window.
+      height: window.height - 120,
+      child: Column(
+        // The dome spans the window even when the form in it is shrunk.
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [...headline, Expanded(child: dome)],
       ),
     );
   }
 }
 
-// ─── Mobile hero ──────────────────────────────────────────────────────────────
+/// A circle of [radius] whose top touches the top edge, and below its
+/// middle a rectangle, so the shape runs on down however tall it is.
+class _DomeClipper extends CustomClipper<Path> {
+  const _DomeClipper(this.radius);
+  final double radius;
 
-class _MobileHero extends StatelessWidget {
-  const _MobileHero({super.key});
+  @override
+  Path getClip(Size size) {
+    return Path()
+      ..addOval(Rect.fromCircle(
+          center: Offset(size.width / 2, radius), radius: radius))
+      ..addRect(
+          Rect.fromLTRB(0, radius, size.width, math.max(radius, size.height)));
+  }
+
+  @override
+  bool shouldReclip(_DomeClipper oldClipper) => oldClipper.radius != radius;
+}
+
+/// The hero's headline on a phone, and the line under it when [withSummary].
+class _MobileHeadline extends StatelessWidget {
+  const _MobileHeadline({this.withSummary = true});
+  final bool withSummary;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          // Headline
-          RichText(
+    // On the landing page the type grows with the phone, so a small one
+    // reads as boldly as the desktop; the forms keep it compact for room.
+    final width = MediaQuery.sizeOf(context).width;
+    final headline = withSummary ? (width * 0.095).clamp(32.0, 40.0) : 30.0;
+    final summary = withSummary ? (width * 0.046).clamp(16.0, 18.0) : 15.0;
+    return Column(
+      children: [
+        // Never wider than the phone: a long line shrinks rather than wraps.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: RichText(
             textAlign: TextAlign.center,
-            text: const TextSpan(
+            text: TextSpan(
               style: TextStyle(
-                fontSize: 30,
+                fontSize: headline,
                 fontWeight: FontWeight.w500,
                 color: Colors.black,
                 height: 1.2,
               ),
-              children: [
+              children: const [
                 TextSpan(text: 'A '),
                 TextSpan(
                   text: 'Smarter',
@@ -419,58 +586,148 @@ class _MobileHero extends StatelessWidget {
               ],
             ),
           ),
+        ),
+        if (withSummary) ...[
           const SizedBox(height: 12),
-
-          const Text(
-            'Access patient records, create secure digital prescriptions, and monitor health updates all in one platform.',
+          Text(
+            'Access patient records, create secure digital prescriptions, '
+            'and monitor health updates all in one platform.',
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w300,
-              color: Color(0xFF333333),
+              fontSize: summary,
+              fontWeight: FontWeight.w400,
+              color: const Color(0xFF333333),
               height: 1.5,
             ),
           ),
-          const SizedBox(height: 24),
+        ],
+      ],
+    );
+  }
+}
 
-          // Doctors over the teal circle, Get Started across their legs.
-          SizedBox(
-            width: 320,
-            height: 360,
-            child: ClipRect(
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Positioned(
-                    top: 50,
-                    left: 0,
-                    child: Container(
-                      width: 320,
-                      height: 320,
-                      decoration: const BoxDecoration(
-                        color: AppTheme.landingTeal,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: 0,
-                    left: 60,
-                    width: 200,
-                    child: Image.asset(
-                      'assets/doctors.png',
-                      fit: BoxFit.fitWidth,
-                    ),
-                  ),
-                  const Positioned(
-                    top: 196,
-                    left: 0,
-                    right: 0,
-                    child: Center(child: _GetStartedButton(scale: 0.7)),
-                  ),
-                ],
-              ),
+// ─── Mobile hero ──────────────────────────────────────────────────────────────
+
+/// The desktop hero on a phone: the headline at the top and the doctors on
+/// the teal circle, which rises from the bottom of the window and is cut off
+/// by it, with Get Started under their feet.
+///
+/// Fills the window below the navbar's spacer. The circle, the doctors and
+/// the button keep the desktop's proportions, sized to the room left under
+/// the headline.
+class _MobileHero extends StatelessWidget {
+  const _MobileHero({super.key});
+
+  // Desktop proportions, as fractions of the circle's diameter (924 there):
+  // the doctors are 470 wide, the circle starts 77 below their heads, and
+  // the picture is 589 tall for 487 wide.
+  static const double _doctorsWidth = 470 / 924;
+  static const double _circleBelowDoctors = 77 / 924;
+  static const double _doctorsAspect = 589 / 487;
+
+  /// The least space above and below Get Started, under the doctors' feet.
+  static const double _minGapAroundButton = 14;
+
+  /// How much of the circle shows above the window's bottom edge: a little
+  /// more than the desktop's half, so the doctors stand well inside it.
+  static const double _circleShown = 0.65;
+
+  /// The circle may run past the sides of a phone, as a dome, so on a tall
+  /// one the doctors stay close under the headline.
+  static const double _maxDiameterToWidth = 1.5;
+
+  /// Between the headline's last line and the doctors' heads.
+  static const double _gapAboveDoctors = 8;
+
+  /// Smaller than this and the doctors are too small to make out; the page
+  /// scrolls instead.
+  static const double _minDiameter = 200;
+
+  /// However small the doctors get, the circle stays wider than the phone,
+  /// so it reads as a dome rather than a ball.
+  static const double _minCircleToWidth = 1.2;
+
+  @override
+  Widget build(BuildContext context) {
+    final window = MediaQuery.sizeOf(context);
+    return SizedBox(
+      // Below the 120px spacer, down to the bottom of the window.
+      height: window.height - 120,
+      child: Column(
+        children: [
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 24),
+            child: _MobileHeadline(),
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, box) => _art(box.maxWidth, box.maxHeight),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The circle, the doctors and the button in [width] x [height]: the
+  /// doctors just under the headline, the circle behind them running down
+  /// to the bottom edge.
+  Widget _art(double width, double height) {
+    // Sized so the circle is cut by the bottom edge with the doctors just
+    // under the headline, as wide as a phone allows.
+    // Get Started sits under the doctors' feet, so they leave it room.
+    final buttonScale = (width / 500).clamp(0.62, 0.8);
+    final buttonHeight = _GetStartedButton.height * buttonScale;
+    final doctorsRoom = height -
+        _gapAboveDoctors -
+        _minGapAroundButton * 2 -
+        buttonHeight;
+    const fill = _circleShown + _circleBelowDoctors;
+    final diameter = math.max(
+      _minDiameter,
+      [
+        (height - _gapAboveDoctors) / fill,
+        width * _maxDiameterToWidth,
+        doctorsRoom / (_doctorsWidth * _doctorsAspect),
+      ].reduce(math.min),
+    );
+    // On a tall phone the width stops the circle growing: the doctors stay
+    // under the headline and more of the circle shows, its teal running on
+    // to the bottom. On a short one they may tuck under it a little.
+    final doctorsTop = math.min(_gapAboveDoctors, height - diameter * fill);
+    final circleTop = doctorsTop + diameter * _circleBelowDoctors;
+    final circleDiameter = math.max(diameter, width * _minCircleToWidth);
+    final doctorsWidth = diameter * _doctorsWidth;
+    final feet = doctorsTop + doctorsWidth * _doctorsAspect;
+    // Centred in the teal between the feet and the bottom edge.
+    final buttonTop = feet +
+        math.max(_minGapAroundButton, (height - feet - buttonHeight) / 2);
+
+    return ClipRect(
+      child: Stack(
+        children: [
+          Positioned(
+            top: circleTop,
+            bottom: 0,
+            left: (width - circleDiameter) / 2,
+            width: circleDiameter,
+            child: ClipPath(
+              clipper: _DomeClipper(circleDiameter / 2),
+              child: const ColoredBox(color: AppTheme.landingTeal),
+            ),
+          ),
+          Positioned(
+            top: doctorsTop,
+            left: (width - doctorsWidth) / 2,
+            width: doctorsWidth,
+            child: Image.asset('assets/doctors.png', fit: BoxFit.fitWidth),
+          ),
+          Positioned(
+            top: buttonTop,
+            left: 0,
+            right: 0,
+            child: Center(child: _GetStartedButton(scale: buttonScale)),
           ),
         ],
       ),
@@ -487,6 +744,10 @@ class _MobileHero extends StatelessWidget {
 class _GetStartedButton extends StatefulWidget {
   const _GetStartedButton({this.scale = 1});
   final double scale;
+
+  /// Its size at a scale of 1.
+  static const double width = 365;
+  static const double height = 58;
 
   @override
   State<_GetStartedButton> createState() => _GetStartedButtonState();
@@ -542,7 +803,7 @@ class _GetStartedButtonState extends State<_GetStartedButton>
   @override
   Widget build(BuildContext context) {
     final scale = widget.scale;
-    final height = 58 * scale;
+    final height = _GetStartedButton.height * scale;
     final radius = BorderRadius.circular(height / 2);
 
     return MouseRegion(
