@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/pharmacy_script.dart';
+import '../../../../shared/widgets/dashboard_frame.dart';
 
 const Color scriptTeal = Color(0xFF309CA3);
 const Color scriptAqua = Color(0xFF6DD0D8);
@@ -24,25 +25,7 @@ class StageBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colour = stageColour(stage);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: colour),
-        ),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(
-            stage.label,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12, color: colour),
-          ),
-        ),
-      ],
-    );
+    return StatusChip.coloured(label: stage.label, colour: stageColour(stage));
   }
 }
 

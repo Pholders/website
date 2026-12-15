@@ -11,6 +11,7 @@ import '../redux/orders_actions.dart';
 import 'order_actions.dart';
 import 'order_detail_page.dart';
 import '../../../../core/routing/app_routes.dart';
+import '../../../../shared/widgets/dashboard_frame.dart';
 import '../../../../shared/widgets/detail_header.dart';
 import '../../../../shared/widgets/logo_loader.dart';
 import '../../../../shared/widgets/page_search_field.dart';
@@ -157,7 +158,7 @@ class _OrdersPageState extends State<OrdersPage> {
       converter: _OrdersViewModel.fromStore,
       onInit: (store) => store.dispatch(const LoadPharmacyOrdersAction()),
       builder: (context, vm) => Scaffold(
-        backgroundColor: const Color(0xFFE8F8F8),
+        backgroundColor: DashboardFrame.panel,
         body: Padding(
           padding: const EdgeInsets.all(20),
           child: LayoutBuilder(builder: (context, constraints) {
@@ -234,16 +235,12 @@ class _OrdersPageState extends State<OrdersPage> {
             children: [
               Text(
                 'Manage Orders',
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w700,
-                  color: _textDark,
-                ),
+                style: DashboardFrame.pageTitleStyle,
               ),
               SizedBox(height: 4),
               Text(
                 'Every order patients have placed with this pharmacy. Open one to see just that order.',
-                style: TextStyle(fontSize: 14, color: _textMuted),
+                style: DashboardFrame.pageSubtitleStyle,
               ),
             ],
           ),
@@ -342,11 +339,11 @@ class _OrdersPageState extends State<OrdersPage> {
     final step = _step;
     final orders = vm.orders.where(step.holds).where(_matches).toList();
     final columns = _columnsFor(step.id);
-    // Narrower than this, the table scrolls sideways. 54 a share keeps the
+    // Narrower than this, the table scrolls sideways. 50 a share keeps the
     // whole table, Action buttons included, in view on a 1440 window beside
-    // the shared sidebar (310 wide since 2026-12-15).
+    // the shared sidebar (310 wide) and inside the rounded panel.
     final minWidth =
-        columns.fold<double>(0, (sum, c) => sum + c.flex * 54) + 40;
+        columns.fold<double>(0, (sum, c) => sum + c.flex * 50) + 40;
     return ClipRRect(
       borderRadius: BorderRadius.circular(25),
       child: Container(
@@ -623,22 +620,9 @@ class _StatusDot extends StatelessWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context) => Row(
-        children: [
-          Container(
-            width: 7,
-            height: 7,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-          ),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              label,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
-            ),
-          ),
-        ],
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.centerLeft,
+        child: StatusChip.coloured(label: label, colour: color),
       );
 }
 

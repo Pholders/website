@@ -7,6 +7,7 @@ import '../../../../app/app_state.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/routing/app_routes.dart';
+import '../../../../shared/widgets/dashboard_frame.dart';
 import '../../../../shared/widgets/logo_loader.dart';
 import '../../../../shared/widgets/stats_bar.dart';
 import '../../billing/data/order_money.dart';
@@ -113,7 +114,7 @@ class _PharmacyReportsPageState extends State<PharmacyReportsPage> {
           now: widget.now ?? DateTime.now(),
         );
         return Scaffold(
-          backgroundColor: const Color(0xFFE8F8F8),
+          backgroundColor: DashboardFrame.panel,
           body: LayoutBuilder(builder: (context, constraints) {
             final twoUp = constraints.maxWidth >= _twoUpWidth;
             Widget pair(Widget a, Widget b, {int aFlex = 1}) => twoUp
@@ -158,16 +159,12 @@ class _PharmacyReportsPageState extends State<PharmacyReportsPage> {
       children: [
         Text(
           'Insights',
-          style: TextStyle(
-            fontSize: 26,
-            fontWeight: FontWeight.w700,
-            color: _textDark,
-          ),
+          style: DashboardFrame.pageTitleStyle,
         ),
         SizedBox(height: 4),
         Text(
           'How the pharmacy is doing, from its orders, scripts and stock',
-          style: TextStyle(fontSize: 14, color: _textMuted),
+          style: DashboardFrame.pageSubtitleStyle,
         ),
       ],
     );

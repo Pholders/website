@@ -7,6 +7,7 @@ import 'package:redux/redux.dart';
 
 import '../../../../app/app_state.dart';
 import '../../../../core/routing/app_routes.dart';
+import '../../../../shared/widgets/dashboard_frame.dart';
 import '../../../../shared/widgets/logo_loader.dart';
 import '../../../../shared/widgets/page_search_field.dart';
 import '../../../../shared/widgets/progress_track.dart';
@@ -116,7 +117,7 @@ class _PharmacyBillingPageState extends State<PharmacyBillingPage> {
       converter: _ViewModel.fromStore,
       onInit: (store) => store.dispatch(const LoadPharmacyOrdersAction()),
       builder: (context, vm) => Scaffold(
-        backgroundColor: const Color(0xFFE8F8F8),
+        backgroundColor: DashboardFrame.panel,
         body: Padding(
           padding: const EdgeInsets.all(20),
           child: LayoutBuilder(builder: (context, constraints) {
@@ -170,16 +171,12 @@ class _PharmacyBillingPageState extends State<PharmacyBillingPage> {
             children: [
               Text(
                 'Billing & Payments',
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w700,
-                  color: _textDark,
-                ),
+                style: DashboardFrame.pageTitleStyle,
               ),
               SizedBox(height: 4),
               Text(
                 'What each order costs, who pays it, and whether it is paid',
-                style: TextStyle(fontSize: 14, color: _textMuted),
+                style: DashboardFrame.pageSubtitleStyle,
               ),
             ],
           ),
@@ -282,7 +279,7 @@ class _PharmacyBillingPageState extends State<PharmacyBillingPage> {
           payment,
           total,
           patientPays,
-          _Col('Status', 2, (o) => o.paymentStage.label),
+          _Col('Status', 3, (o) => o.paymentStage.label),
         ],
       PaymentStage.notQuoted => [patient, order, payment, placed],
       PaymentStage.claimToRecord => [
@@ -342,11 +339,11 @@ class _PharmacyBillingPageState extends State<PharmacyBillingPage> {
         .where(_matches)
         .toList();
     final columns = _columnsFor(stage);
-    // Narrower than this, the table scrolls sideways. 54 a share keeps the
+    // Narrower than this, the table scrolls sideways. 50 a share keeps the
     // whole table in view on a 1440 window beside the shared sidebar (310
-    // wide since 2026-12-15).
+    // wide) and inside the rounded panel.
     final minWidth =
-        columns.fold<double>(0, (sum, c) => sum + c.flex * 54) + 80;
+        columns.fold<double>(0, (sum, c) => sum + c.flex * 50) + 80;
     return ClipRRect(
       borderRadius: BorderRadius.circular(25),
       child: Container(
@@ -517,22 +514,9 @@ class _StageDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colour = _stageColour(stage);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: colour),
-        ),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(stage.label,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, color: colour)),
-        ),
-      ],
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: StatusChip.coloured(label: stage.label, colour: _stageColour(stage)),
     );
   }
 }

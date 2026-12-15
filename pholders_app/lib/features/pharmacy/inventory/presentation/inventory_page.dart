@@ -10,6 +10,7 @@ import '../../../../shared/utils/responsive_helper.dart';
 import '../../../../shared/widgets/app_feedback.dart';
 import '../data/inventory_item.dart';
 import '../data/inventory_repository.dart';
+import '../../../../shared/widgets/dashboard_frame.dart';
 import '../../../../shared/widgets/logo_loader.dart';
 import '../../../../shared/widgets/stats_bar.dart';
 
@@ -217,7 +218,7 @@ class _InventoryBodyState extends State<_InventoryBody> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFE8F8F8),
+      backgroundColor: DashboardFrame.panel,
       // On a phone the page scrolls as a whole: the header, tiles and
       // filters alone are taller than its screen.
       body: Padding(
@@ -246,13 +247,10 @@ class _InventoryBodyState extends State<_InventoryBody> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('Inventory',
-                  style: TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w700,
-                      color: _textDark)),
+                  style: DashboardFrame.pageTitleStyle),
               SizedBox(height: 4),
               Text('Manage medication stock and availability',
-                  style: TextStyle(fontSize: 14, color: _textMuted)),
+                  style: DashboardFrame.pageSubtitleStyle),
             ],
           ),
         ),
@@ -577,10 +575,15 @@ class _ItemRow extends StatelessWidget {
           ),
           Expanded(
             flex: _flex.sku,
-            child: Text(
-              item.sku ?? '—',
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, color: _textMuted),
+            // Clear of the stock figure beside it when the column is tight.
+            child: Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Text(
+                item.sku ?? '—',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, color: _textMuted),
+              ),
             ),
           ),
           Expanded(
@@ -596,19 +599,9 @@ class _ItemRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Container(
-                  width: 7,
-                  height: 7,
-                  decoration:
-                      BoxDecoration(shape: BoxShape.circle, color: stockColour),
-                ),
-                const SizedBox(width: 5),
                 Flexible(
-                  child: Text(
-                    stockLabel,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: stockColour),
-                  ),
+                  child: StatusChip.coloured(
+                      label: stockLabel, colour: stockColour),
                 ),
               ],
             ),

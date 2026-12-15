@@ -6,7 +6,9 @@ import '../../shared/constants/app_constants.dart';
 import '../theme/app_theme.dart';
 import '../utils/local_prefs.dart';
 import '../utils/responsive_helper.dart';
+import '../../core/routing/app_routes.dart';
 import 'app_sidebar.dart';
+import 'dashboard_frame.dart';
 import 'app_top_navbar.dart';
 import 'doctor_search_scope.dart';
 import 'push_permission_prompt.dart';
@@ -151,6 +153,32 @@ class _ShellLayoutState extends State<ShellLayout> {
         : scoped;
   }
 
+  /// The pharmacy's list pages, which sit on the doctor's rounded panel. The
+  /// dashboard draws its own; settings and the detail pages keep their forms.
+  static const Set<String> _panelledPharmacyPages = {
+    AppRoutes.pharmacyOrders,
+    AppRoutes.pharmacyPrescriptions,
+    AppRoutes.pharmacyInventory,
+    AppRoutes.pharmacyDispensingQueue,
+    AppRoutes.pharmacyPatients,
+    AppRoutes.pharmacyReports,
+    AppRoutes.pharmacyBilling,
+  };
+
+  Widget _framed(BuildContext context, {required bool compact}) {
+    if (widget.role != AppConstants.rolePharmacy ||
+        !_panelledPharmacyPages.contains(_location)) {
+      return widget.child;
+    }
+    return Padding(
+      padding: DashboardFrame.outerPadding(compact: compact),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(32),
+        child: widget.child,
+      ),
+    );
+  }
+
   Widget _buildShell(BuildContext context) {
     final isDesktop = ResponsiveHelper.isDesktop(context);
     final isTablet = ResponsiveHelper.isTablet(context);
@@ -186,7 +214,7 @@ class _ShellLayoutState extends State<ShellLayout> {
                     ),
                   ),
                   Expanded(
-                    child: widget.child,
+                    child: _framed(context, compact: isMobile),
                   ),
                 ],
               ),

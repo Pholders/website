@@ -7,6 +7,7 @@ import 'package:redux/redux.dart';
 
 import '../../../../app/app_state.dart';
 import '../../../../core/routing/app_routes.dart';
+import '../../../../shared/widgets/dashboard_frame.dart';
 import '../../../../shared/widgets/logo_loader.dart';
 import '../../../../shared/widgets/page_search_field.dart';
 import '../../../../shared/widgets/progress_track.dart';
@@ -90,7 +91,7 @@ class _PharmacyPatientsPageState extends State<PharmacyPatientsPage> {
         store.dispatch(const LoadPharmacyOrdersAction());
       },
       builder: (context, vm) => Scaffold(
-        backgroundColor: const Color(0xFFE8F8F8),
+        backgroundColor: DashboardFrame.panel,
         body: Padding(
           padding: const EdgeInsets.all(20),
           child: LayoutBuilder(builder: (context, constraints) {
@@ -142,16 +143,12 @@ class _PharmacyPatientsPageState extends State<PharmacyPatientsPage> {
             children: [
               Text(
                 'Patients',
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w700,
-                  color: scriptTextDark,
-                ),
+                style: DashboardFrame.pageTitleStyle,
               ),
               SizedBox(height: 4),
               Text(
                 'Everyone who has sent this pharmacy a script or an order',
-                style: TextStyle(fontSize: 14, color: scriptTextMuted),
+                style: DashboardFrame.pageSubtitleStyle,
               ),
             ],
           ),
@@ -201,10 +198,10 @@ class _PharmacyPatientsPageState extends State<PharmacyPatientsPage> {
   Widget _buildTable(_ViewModel vm) {
     final rows =
         vm.patients.where(_group.holds).where(_matches).toList();
-    // Narrower than this, the table scrolls sideways. 54 a share keeps the
+    // Narrower than this, the table scrolls sideways. 50 a share keeps the
     // whole table in view on a 1440 window beside the shared sidebar (310
-    // wide since 2026-12-15).
-    final minWidth = _columns.fold<double>(0, (sum, c) => sum + c.$2 * 54) + 80;
+    // wide) and inside the rounded panel.
+    final minWidth = _columns.fold<double>(0, (sum, c) => sum + c.$2 * 50) + 80;
     return ClipRRect(
       borderRadius: BorderRadius.circular(25),
       child: Container(

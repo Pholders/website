@@ -13,6 +13,7 @@ import '../../orders/redux/orders_actions.dart';
 import '../data/pharmacy_script.dart';
 import 'pharmacy_prescription_detail_page.dart';
 import 'script_widgets.dart';
+import '../../../../shared/widgets/dashboard_frame.dart';
 import '../../../../shared/widgets/detail_header.dart';
 import '../../../../shared/widgets/logo_loader.dart';
 import '../../../../shared/widgets/page_search_field.dart';
@@ -76,7 +77,7 @@ class _PharmacyPrescriptionsPageState extends State<PharmacyPrescriptionsPage> {
             .where(_matches)
             .toList();
         return Scaffold(
-          backgroundColor: const Color(0xFFE8F8F8),
+          backgroundColor: DashboardFrame.panel,
           body: Padding(
             padding: const EdgeInsets.all(20),
             child: LayoutBuilder(builder: (context, constraints) {
@@ -162,16 +163,12 @@ class _PharmacyPrescriptionsPageState extends State<PharmacyPrescriptionsPage> {
             children: [
               Text(
                 'Prescriptions',
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w700,
-                  color: scriptTextDark,
-                ),
+                style: DashboardFrame.pageTitleStyle,
               ),
               SizedBox(height: 4),
               Text(
                 'Scripts patients have claimed for this pharmacy',
-                style: TextStyle(fontSize: 14, color: scriptTextMuted),
+                style: DashboardFrame.pageSubtitleStyle,
               ),
             ],
           ),
@@ -276,10 +273,10 @@ class _PharmacyPrescriptionsPageState extends State<PharmacyPrescriptionsPage> {
 
   Widget _buildTable(_ListViewModel vm, List<PharmacyScript> rows) {
     final columns = _columnsFor(_tab);
-    // Narrower than this, the table scrolls sideways. 54 a share keeps the
+    // Narrower than this, the table scrolls sideways. 50 a share keeps the
     // whole table in view on a 1440 window beside the shared sidebar (310
-    // wide since 2026-12-15).
-    final minWidth = columns.fold<double>(0, (sum, c) => sum + c.flex * 54) + 48;
+    // wide) and inside the rounded panel.
+    final minWidth = columns.fold<double>(0, (sum, c) => sum + c.flex * 50) + 48;
     return ClipRRect(
       borderRadius: BorderRadius.circular(25),
       child: Container(
@@ -388,11 +385,11 @@ class _PharmacyPrescriptionsPageState extends State<PharmacyPrescriptionsPage> {
   /// needs and nothing else.
   static List<_Column> _columnsFor(ScriptStage? step) {
     const patient = _Column('Patient', 3, _Cells.patient);
-    const reference = _Column('Reference', 3, _Cells.reference);
+    const reference = _Column('Reference', 2, _Cells.reference);
     const medication = _Column('Medication', 3, _Cells.medication);
     const claimed = _Column('Claimed', 2, _Cells.claimed);
     const dispensedOn = _Column('Dispensed', 2, _Cells.dispensed);
-    const status = _Column('Status', 2, _Cells.status);
+    const status = _Column('Status', 3, _Cells.status);
     const payment = _Column('Payment', 2, _Cells.payment);
     const getting = _Column('Getting it', 2, _Cells.getting);
     const due = _Column('Patient pays', 2, _Cells.due);

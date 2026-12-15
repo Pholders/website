@@ -11,6 +11,7 @@ import '../../../../shared/widgets/app_feedback.dart';
 import '../../orders/data/models/pharmacy_order.dart';
 import '../data/models/claimed_prescription.dart';
 import '../redux/dispensing_actions.dart';
+import '../../../../shared/widgets/dashboard_frame.dart';
 import '../../../../shared/widgets/logo_loader.dart';
 import '../../../../shared/widgets/page_search_field.dart';
 
@@ -71,7 +72,7 @@ class _DispensingQueuePageState extends State<DispensingQueuePage> {
       onInit: (store) => store.dispatch(const LoadDispensingQueueAction()),
       builder: (context, vm) {
         return Scaffold(
-          backgroundColor: const Color(0xFFE8F8F8),
+          backgroundColor: DashboardFrame.panel,
           body: Padding(
             padding: const EdgeInsets.all(20),
             child: Column(
@@ -106,13 +107,10 @@ class _DispensingQueuePageState extends State<DispensingQueuePage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('Dispensing Queue',
-                  style: TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w700,
-                      color: _textDark)),
+                  style: DashboardFrame.pageTitleStyle),
               SizedBox(height: 4),
               Text('Scripts patients have sent to this pharmacy',
-                  style: TextStyle(fontSize: 14, color: _textMuted)),
+                  style: DashboardFrame.pageSubtitleStyle),
             ],
           ),
         ),
@@ -523,17 +521,10 @@ class _StatusDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: _color)),
-      const SizedBox(width: 6),
-      Flexible(
-          child: Text(label ?? status,
-              style: TextStyle(fontSize: 12, color: _color),
-              overflow: TextOverflow.ellipsis)),
-    ]);
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: StatusChip.coloured(label: label ?? status, colour: _color),
+    );
   }
 }
 

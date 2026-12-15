@@ -32,6 +32,18 @@ abstract final class DashboardFrame {
     color: Colors.black,
     height: 1.2,
   );
+
+  /// A list page's name, "Manage Orders", in the greeting's light weight.
+  static const TextStyle pageTitleStyle = TextStyle(
+    fontSize: 30,
+    fontWeight: FontWeight.w400,
+    color: Colors.black,
+    height: 1.2,
+  );
+
+  /// The line under a page's name saying what the page is for.
+  static const TextStyle pageSubtitleStyle =
+      TextStyle(fontSize: 15, color: muted);
 }
 
 /// The yellow bar over a dashboard's right side: what is waiting on the user,
@@ -79,26 +91,48 @@ class DashboardAlertBar extends StatelessWidget {
 }
 
 /// A status as the doctor's tables show one: a tinted label with a dot.
-/// [StatusChip.tone] gives the shared colours for what a status means.
+/// [StatusChip.tone] gives the shared colours for what a status means;
+/// [StatusChip.coloured] tints a page's own status colour the same way.
 class StatusChip extends StatelessWidget {
   const StatusChip({
     super.key,
     required this.label,
-    required this.tone,
-  });
+    required StatusTone this.tone,
+  }) : colour = null;
+
+  /// [colour] stays the dot's; the label is a darker shade of it, to read.
+  const StatusChip.coloured({
+    super.key,
+    required this.label,
+    required Color this.colour,
+  }) : tone = null;
 
   final String label;
-  final StatusTone tone;
+  final StatusTone? tone;
+  final Color? colour;
 
-  @override
-  Widget build(BuildContext context) {
-    final (background, foreground) = switch (tone) {
+  (Color, Color, Color) get _colours {
+    final c = colour;
+    if (c != null) {
+      return (
+        c.withValues(alpha: 0.14),
+        c,
+        Color.lerp(c, Colors.black, 0.4)!,
+      );
+    }
+    final (background, foreground) = switch (tone!) {
       StatusTone.waiting => (const Color(0xFFFFF1CC), const Color(0xFFB26A00)),
       StatusTone.active => (const Color(0xFFE0F4F5), const Color(0xFF2E9FA5)),
       StatusTone.done => (const Color(0xFFDDF5E6), const Color(0xFF1E8E4F)),
       StatusTone.problem => (const Color(0xFFFFE4E4), const Color(0xFFD10000)),
       StatusTone.closed => (const Color(0xFFF0F2F2), const Color(0xFF7C8B8D)),
     };
+    return (background, foreground, foreground);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (background, dot, text) = _colours;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
@@ -111,15 +145,14 @@ class StatusChip extends StatelessWidget {
           Container(
             width: 7,
             height: 7,
-            decoration:
-                BoxDecoration(color: foreground, shape: BoxShape.circle),
+            decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
           ),
           const SizedBox(width: 5),
           Flexible(
             child: Text(
               label,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, color: foreground),
+              style: TextStyle(fontSize: 12, color: text),
             ),
           ),
         ],
