@@ -18,7 +18,16 @@ import 'auth_widgets.dart';
 /// doctors when the route is /login. Dispatches [LoginRequestAction] to the
 /// Redux store on submit.
 class LoginPanel extends StatefulWidget {
-  const LoginPanel({super.key, required this.fieldWidth, this.storage});
+  const LoginPanel({
+    super.key,
+    required this.fieldWidth,
+    this.storage,
+    this.compact = false,
+  });
+
+  /// Phones: a smaller mascot and heading and tighter spacing, so the whole
+  /// form, "Sign up" included, fits on a small screen.
+  final bool compact;
 
   /// Where "Remember me" keeps the email. Defaults to the app's own.
   final TokenStorage? storage;
@@ -124,6 +133,7 @@ class _LoginPanelState extends State<LoginPanel> {
     return _LoginForm(
       formKey: _formKey,
       fieldWidth: widget.fieldWidth,
+      compact: widget.compact,
       emailController: _emailController,
       passwordController: _passwordController,
       rememberMe: _rememberMe,
@@ -150,6 +160,7 @@ class _LoginForm extends StatelessWidget {
   const _LoginForm({
     required this.formKey,
     required this.fieldWidth,
+    required this.compact,
     required this.emailController,
     required this.passwordController,
     required this.rememberMe,
@@ -172,6 +183,7 @@ class _LoginForm extends StatelessWidget {
 
   /// Width of the fields column; the rule above "Sign up" is always full width.
   final double fieldWidth;
+  final bool compact;
   final TextEditingController emailController;
   final TextEditingController passwordController;
   final bool rememberMe;
@@ -235,26 +247,26 @@ class _LoginForm extends StatelessWidget {
               children: [
                 Image.asset(
                   'assets/pill-icon.png',
-                  height: 104,
+                  height: compact ? 64 : 104,
                   fit: BoxFit.contain,
                 ),
                 const SizedBox(height: 6),
-                const Text(
+                Text(
                   'Welcome',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 40,
+                    fontSize: compact ? 30 : 40,
                     fontWeight: FontWeight.w400,
                     color: Colors.black,
                     height: 1.1,
                   ),
                 ),
-                const SizedBox(height: 10),
-                const Text(
+                SizedBox(height: compact ? 6 : 10),
+                Text(
                   'Sign in to access your patients, appointments, and prescriptions securely.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 15,
+                    fontSize: compact ? 13 : 15,
                     color: _mutedOnTeal,
                     letterSpacing: 0.3,
                     height: 1.4,
@@ -414,14 +426,14 @@ class _LoginForm extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(height: 22),
+                SizedBox(height: compact ? 16 : 22),
 
                 // Full-width rule, as drawn across the circle in the design.
                 Container(
                   height: 1,
                   color: Colors.black.withValues(alpha: 0.7),
                 ),
-                const SizedBox(height: 30),
+                SizedBox(height: compact ? 16 : 30),
 
                 Wrap(
                   alignment: WrapAlignment.center,

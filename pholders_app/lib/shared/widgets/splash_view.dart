@@ -11,27 +11,32 @@ import 'logo_loader.dart';
 class SplashView extends StatelessWidget {
   const SplashView({super.key});
 
+  /// Narrower than this, the loader and the name are drawn smaller. The
+  /// same width as the @media rule in web/index.html.
+  static const double phoneWidth = 600;
+
   @override
   Widget build(BuildContext context) {
-    return const Material(
+    final phone = MediaQuery.sizeOf(context).width < phoneWidth;
+    return Material(
       color: Colors.white,
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            LogoLoader(size: 150),
-            SizedBox(height: 28),
+            LogoLoader(size: phone ? 96 : 150),
+            SizedBox(height: phone ? 20 : 28),
             Text(
               'PHOLDERS',
               style: TextStyle(
-                fontSize: 32,
+                fontSize: phone ? 24 : 32,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF309CA3),
+                color: const Color(0xFF309CA3),
                 letterSpacing: 4,
               ),
             ),
-            SizedBox(height: 8),
-            Text(
+            const SizedBox(height: 8),
+            const Text(
               'HEALTHCARE THAT WORKS FOR YOU',
               style: TextStyle(
                 fontSize: 11,
